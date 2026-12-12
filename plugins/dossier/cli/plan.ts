@@ -1,13 +1,14 @@
 import { existsSync, readdirSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { defaultBase, globMatch } from '../engine/branch.ts'
 import { appendRow, type Check, checks, commits, header, lint, planHash, rows, section, setHeader, setRow, template } from '../engine/plan.ts'
-import { formatRow, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
+import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
   type Dossier,
   dossierHome,
   holdOf,
+  ledgerFiles,
   ledgerRoot,
   ownLine,
   linkSession,
@@ -25,7 +26,7 @@ import {
   worklog,
   write,
 } from '../engine/store.ts'
-import { render, renderStart, triage, writeLaterView } from '../engine/triage.ts'
+import { render, renderStart, rowStates, triage, writeLaterView } from '../engine/triage.ts'
 
 export type Args = { _: string[]; flags: Record<string, string | true> }
 export const flag = (args: Args, name: string): string | undefined => {
@@ -47,16 +48,38 @@ export function cmdNew(cwd: string, args: Args): string {
   for (let n = 2; taken.includes(name); n += 1) name = `${today()}-${slug}-${n}`
   const dir = join(dossierHome(root), name)
   const branch = flag(args, 'branch') ?? slug
-  const id = takeId(root)
+  const adopted = args.flags.adopt === undefined ? undefined : adoptable(root, flag(args, 'adopt') ?? '')
+  const id = adopted?.id ?? takeId(root)
   write(join(dir, 'DOSSIER.md'), template(slug, branch, flag(args, 'base') ?? defaultBase(cwd), id))
-  write(
-    registerFile(root),
-    appendRow(readOr(registerFile(root), REGISTER_HEAD), formatRow({ id, state: 'next', who: 'A', title: `dossier ${name}`, tail: '' })),
-  )
+  const register = readOr(registerFile(root), REGISTER_HEAD)
+  const line = formatRow({ id, state: 'next', who: 'A', title: `dossier ${name}`, tail: '' })
+  write(registerFile(root), adopted ? setRow(register, adopted, line) : appendRow(register, line))
   const dossier = { dir, name, slug, file: join(dir, 'DOSSIER.md') }
+  if (adopted) log(dossier, `adopt ${id} was: ${formatRow(adopted).slice(id.length + 3)}`)
   log(dossier, `new ${slug} branch ${branch} row ${id}`)
   linkSession(dossier)
   return `${dossier.file}`
+}
+
+function adoptable(root: string, id: string): Row {
+  if (!/^O\d+$/.test(id)) throw new Refusal('usage: ds new <slug> --adopt <O-id>', 2)
+  const line = rows(readOr(registerFile(root), REGISTER_HEAD)).rows.find((row) => row.id === id)
+  if (!line) throw new Refusal(`no line ${id} in OPEN-WORK.md`)
+  const owner = ledgerFiles(root).find((file) => file !== registerFile(root) && header(read(file)).row === id)
+  if (owner) throw new Refusal(`dossier ${basename(dirname(owner))} already names ${id} in its row: field`)
+  const only = 'only a next or wait line can start a dossier'
+  if (isPaused(line)) throw new Refusal(`${id} is paused; ${only}`)
+  if (line.state !== 'next' && line.state !== 'wait') throw new Refusal(`${id} is ${line.state}; ${only}`)
+  if (line.who === 'H')
+    throw new Refusal(
+      `${id} is an operator line; only an A line can start a dossier; change its owner first if an agent should build it: ds set ${id} ${line.state} --who A`,
+    )
+  const states = rowStates(root)
+  const after = needs(line)
+  if (!after) throw new Refusal(`${id} has a tail that is not after O<N>, O<M>: ${line.tail}`)
+  const open = after.filter((need) => states.get(need) !== 'done')
+  if (open.length) throw new Refusal(`${id} waits on ${open.join(', ')}, not done yet`)
+  return line
 }
 
 function rowFiles(root: string): string[] {
@@ -71,7 +94,7 @@ function findRow(root: string, id: string): { file: string; row: Row } {
   throw new Refusal(`no row ${id} in OPEN-WORK.md or a live dossier`)
 }
 
-function checked(row: Row): Row {
+export function checked(row: Row): Row {
   const errors = shapeErrors(row)
   if (errors.length) throw new Refusal(`${formatRow(row)}\n${errors.join('\n')}`)
   return row

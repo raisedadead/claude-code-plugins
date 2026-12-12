@@ -23,6 +23,7 @@ Every shape here is read by a `ds` command. `ds lint` checks the plan file, and 
     │   ├── baseline.txt         from ds check --baseline
     │   ├── check.txt            from ds check
     │   └── samples/<check>/     the other input of a check, read by ds check --baseline
+    ├── _programs/<slug>/PROGRAM.md  a program page, from ds program new
     └── _archive/                closed dossiers
 ```
 
@@ -84,6 +85,28 @@ checked: <plan hash, or ->
 The plan hash covers Goal, Scope, Decisions, Checks, Edge cases and Commits. A change to those sections after the plan check shows in `ds triage` until `ds amend` passes. A new row needs no new check.
 
 A plan gets one plan check. `ds record plan` keeps the checked text in `checked-plan.md`. When that file is absent, `ds` reads the plan in `pack-plan.md` if its hash is the hash of the last `record plan` line. After a `CHANGES` verdict, the author writes a rulings file with one line per finding, numbered in the order of the findings file: `block <n>: fixed: <what shows it>` or `block <n>: refused: <what shows it>`, and `note <n>: taken: <why>`, `note <n>: row O<id>` or `note <n>: dropped: <reason>`. A finding is a line whose first label is `block:` or `note:`; `ds record plan` prints each one with its number and refuses a `CHANGES` file with none. `ds amend <rulings file>` exits 1 unless each finding has a ruling, the lint is clean, the baseline of the current text is green, and the Goal and Scope equal the checked text. It then sets `checked` and adds the rulings to `rulings.md`. After a `PASS`, `ds amend <notes file>` does the same for a later edit, with a note of what changed. A changed Goal or Scope needs a fresh plan check.
+
+## PROGRAM.md
+
+A program is a plan of dossiers and operator steps. A ledger holds any number of programs, each at `.scratchpad/dossier/_programs/<slug>/PROGRAM.md`. No `ds` command reads that folder as a dossier. `ds program new <slug> "<title>"` writes the page and no register line:
+
+```
+# Program: <title>
+
+## Goal
+## Decisions
+## Map
+
+| line | lane | brief |
+|---|---|---|
+
+## Notes
+```
+
+- **Map**: one row per register line of the program. `line` is its ID, `lane` names the work lane, `brief` says what it delivers. A `|` in a cell is `\|`. The page holds no states: the states live in the register and the dossier files, so the page cannot drift from them.
+- `ds program add <slug> "<title>" [--after O1,O2] [--who A|H]` adds a `next` register line, with the tail `after O1, O2` when `--after` is given, and its map row. `ds program add <slug> --line O<N>` maps a line that is in the register. Both take `--lane` and `--brief`.
+- `ds new <slug> --adopt O<N>` starts the dossier of a mapped line: it uses `O<N>` as the `row:` and writes that line as `next A dossier <date>-<slug>`, so the lines that wait on it keep their tails. It refuses a line that is not `next` or `wait`, a paused line, an operator (`H`) line, a line that waits on lines not done, and a line that a DOSSIER.md, live or archived, already names. The worklog keeps the old line.
+- `ds program status [<slug>]` reads the map, the register and the dossier files, and writes nothing. Its first line is `<slug> · done n/m · yours k · ready r · blocked b`. Then each map line is in one group, in this order: Done, Dropped, In progress (a live dossier whose `row:` is the line, with its stage, done/rows and next row; or a `now` line), Waits on you (a ready line that waits on the operator, by the rule of `ds status`), Ready to start, Blocked (with the ID and title of each line it waits on), Paused, Later, Fix the page (an ID that is not in the register, a cell that is not an ID, or a tail out of the `after` grammar). With no slug, one program prints in full, and several print their first lines only.
 
 ## ds rows
 

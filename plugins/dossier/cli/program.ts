@@ -1,0 +1,115 @@
+import { existsSync } from 'node:fs'
+import { appendRow, header, rows } from '../engine/plan.ts'
+import { addMapLine, mapLines, page, programFile, programs, SLUG } from '../engine/program.ts'
+import { formatRow, isPaused, needs, type Row, waitsOnOperator, type Who } from '../engine/rows.ts'
+import { Refusal } from '../engine/sh.ts'
+import { type Dossier, ledgerFiles, ledgerRoot, liveDossiers, read, readOr, REGISTER_HEAD, registerFile, takeId, write } from '../engine/store.ts'
+import { rowStates } from '../engine/triage.ts'
+import { statusOf } from './handoff.ts'
+import { type Args, checked, flag } from './plan.ts'
+
+const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
+type Group = (typeof GROUPS)[number]
+type View = { summary: string; groups: Map<Group, string[]> }
+
+function view(root: string, slug: string): View {
+  const lines = mapLines(read(programFile(root, slug)))
+  const register = rows(readOr(registerFile(root), REGISTER_HEAD)).rows
+  const known = new Map<string, Row>()
+  const plans = ledgerFiles(root).filter((file) => file !== registerFile(root))
+  for (const row of [register, ...plans.map((file) => rows(read(file)).rows)].flat()) if (!known.has(row.id)) known.set(row.id, row)
+  const states = rowStates(root)
+  const owners = new Map<string, Dossier>(liveDossiers(root).map((d) => [header(read(d.file)).row ?? '', d]))
+  const groups = new Map<Group, string[]>(GROUPS.map((name) => [name, []]))
+  const put = (name: Group, text: string): void => void groups.get(name)?.push(text)
+  for (const line of lines) {
+    const row = register.find((r) => r.id === line.id)
+    if (!row) {
+      put('Fix the page', `- ${line.id} · ${/^O\d+$/.test(line.id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`)
+      continue
+    }
+    const item = (...parts: string[]): string => [`- ${row.id} ${row.title}`, ...(line.lane ? [`lane ${line.lane}`] : []), ...parts.filter(Boolean)].join(' · ')
+    const after = needs(row)
+    const dossier = owners.get(row.id)
+    const open = (after ?? []).filter((id) => states.get(id) !== 'done')
+    if (row.state === 'done') put('Done', item(row.tail))
+    else if (row.state === 'drop') put('Dropped', item(row.tail))
+    else if (row.state === 'later') put('Later', item(row.tail))
+    else if (!after) put('Fix the page', item(`its tail is not after O<N>, O<M>: ${row.tail}`))
+    else if (dossier) put('In progress', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')))
+    else if (open.length) put('Blocked', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`))
+    else if (row.state === 'now') put('In progress', item())
+    else if (isPaused(row)) put('Paused', item(row.tail))
+    else if (waitsOnOperator(row, states)) put('Waits on you', item())
+    else put('Ready to start', item())
+  }
+  const count = (name: Group): number => groups.get(name)?.length ?? 0
+  const summary = `${slug} · done ${count('Done')}/${lines.length} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
+  return { summary, groups }
+}
+
+function render({ summary, groups }: View): string {
+  return [
+    summary,
+    ...GROUPS.flatMap((name) => (groups.get(name)?.length ? ['', `${name} (${groups.get(name)?.length})`, ...(groups.get(name) ?? [])] : [])),
+  ].join('\n')
+}
+
+export function cmdProgramStatus(cwd: string, args: Args): string {
+  const root = ledgerRoot(cwd)
+  const all = programs(root)
+  const slug = args._[0]
+  if (slug !== undefined && !all.includes(slug)) throw new Refusal(`no program ${slug}; programs: ${all.join(', ') || 'none'}`)
+  const pick = slug ?? (all.length === 1 ? all[0] : undefined)
+  if (pick) return render(view(root, pick))
+  if (!all.length) return 'no program in this ledger; start one with ds program new <slug> "<title>"'
+  return all.map((name) => view(root, name).summary).join('\n')
+}
+
+const ADD_USAGE =
+  'usage: ds program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] [--brief "<text>"], or ds program add <slug> --line O<N> [--lane L] [--brief "<text>"]'
+
+export function cmdProgramNew(cwd: string, args: Args): string {
+  const [slug = '', ...words] = args._
+  const title = words.join(' ').trim()
+  if (!SLUG.test(slug) || !title) throw new Refusal('usage: ds program new <slug> "<title>" (slug: lower case, digits and dashes, up to 40 characters)', 2)
+  const path = programFile(ledgerRoot(cwd), slug)
+  if (existsSync(path)) throw new Refusal(`program ${slug} already exists: ${path}`)
+  write(path, page(title))
+  return path
+}
+
+function afterTail(value: string | undefined): string {
+  if (value === undefined) return ''
+  const ids = value.split(',').map((id) => id.trim())
+  if (!ids.every((id) => /^O\d+$/.test(id))) throw new Refusal('--after takes line IDs: --after O1,O2', 2)
+  return `after ${ids.join(', ')}`
+}
+
+export function cmdProgramAdd(cwd: string, args: Args): string {
+  const [slug = '', ...words] = args._
+  const title = words.join(' ').trim()
+  const id = flag(args, 'line')
+  const bad = id === undefined ? !title : title || !/^O\d+$/.test(id) || args.flags.after !== undefined || args.flags.who !== undefined
+  if (bad) throw new Refusal(ADD_USAGE, 2)
+  const root = ledgerRoot(cwd)
+  const path = programFile(root, slug)
+  if (!SLUG.test(slug) || !existsSync(path)) throw new Refusal(`no program ${slug}; start one with ds program new <slug> "<title>"`)
+  const register = readOr(registerFile(root), REGISTER_HEAD)
+  const text = read(path)
+  let row: Row
+  if (id !== undefined) {
+    const found = rows(register).rows.find((r) => r.id === id)
+    if (!found) throw new Refusal(`no line ${id} in OPEN-WORK.md`)
+    if (mapLines(text).some((line) => line.id === id)) throw new Refusal(`${id} is already on the map of ${slug}`)
+    row = found
+  } else {
+    const who = (flag(args, 'who') ?? 'A') as Who
+    if (who !== 'A' && who !== 'H') throw new Refusal('who must be A or H', 2)
+    const draft = checked({ id: 'O0', state: 'next', who, title, tail: afterTail(flag(args, 'after')) })
+    row = { ...draft, id: takeId(root) }
+    write(registerFile(root), appendRow(register, formatRow(row)))
+  }
+  write(path, addMapLine(text, { id: row.id, lane: flag(args, 'lane') ?? '', brief: flag(args, 'brief') ?? '' }))
+  return formatRow(row)
+}

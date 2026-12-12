@@ -2,6 +2,7 @@ import { Refusal } from '../engine/sh.ts'
 import { cmdAnchors, cmdDone, cmdIntegrate, cmdLanes, cmdMission, cmdNext, cmdVerify } from './build.ts'
 import { cmdCi, cmdHandoff, cmdRows, cmdStatus } from './handoff.ts'
 import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
+import { cmdProgramAdd, cmdProgramNew, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
 
 type Command = { run: (cwd: string, args: Args) => string; usage: string }
@@ -12,7 +13,10 @@ export const COMMANDS: Record<string, Command> = {
     usage:
       'triage [--json] [--start]  rows that wait on you, due deferred rows, stale and out-of-shape rows, live dossiers; --start prints only due rows, out-of-shape rows and changed plans',
   },
-  new: { run: cmdNew, usage: 'new <slug> [--branch b] [--base b]  folder, plan file, branch name, worklog' },
+  new: {
+    run: cmdNew,
+    usage: 'new <slug> [--branch b] [--base b] [--adopt O<N>]  folder, plan file, branch name, worklog; --adopt makes a ready register line the dossier line',
+  },
   add: { run: cmdAdd, usage: 'add "<title>" [--who A|H] [--state s] [--tail t] [--register]  a row with the next O number' },
   set: { run: cmdSet, usage: 'set <id> <state> [tail] [--who A|H]  change a row state' },
   log: { run: cmdLog, usage: 'log "<note>"  a line in the worklog' },
@@ -49,9 +53,20 @@ export const COMMANDS: Record<string, Command> = {
   },
   ci: { run: cmdCi, usage: 'ci  wait for the CI runs of the branch tip, pushed on the branch or on the base (exit 1: a run failed)' },
   path: { run: cmdPath, usage: 'path  the live dossier folder' },
+  'program new': { run: cmdProgramNew, usage: 'program new <slug> "<title>"  the program page, .scratchpad/dossier/_programs/<slug>/PROGRAM.md' },
+  'program add': {
+    run: cmdProgramAdd,
+    usage:
+      'program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] [--brief "<text>"]  a register line and its map row; --line O<N> maps an existing line',
+  },
+  'program status': {
+    run: cmdProgramStatus,
+    usage:
+      'program status [<slug>]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; writes nothing',
+  },
 }
 
-const VALUE_FLAGS = new Set(['dossier', 'who', 'state', 'tail', 'branch', 'base', 'cite', 'agent', 'session'])
+const VALUE_FLAGS = new Set(['dossier', 'who', 'state', 'tail', 'branch', 'base', 'cite', 'agent', 'session', 'adopt', 'after', 'lane', 'brief', 'line'])
 
 export function parse(argv: string[]): Args {
   const args: Args = { _: [], flags: {} }

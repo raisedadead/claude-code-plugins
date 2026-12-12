@@ -1,0 +1,33 @@
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { replaceSection, section, table } from './plan.ts'
+import { dossierHome } from './store.ts'
+
+export const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/
+export type MapLine = { id: string; lane: string; brief: string }
+
+export const programHome = (root: string): string => join(dossierHome(root), '_programs')
+export const programFile = (root: string, slug: string): string => join(programHome(root), slug, 'PROGRAM.md')
+
+export function programs(root: string): string[] {
+  const home = programHome(root)
+  if (!existsSync(home)) return []
+  return readdirSync(home)
+    .filter((slug) => existsSync(programFile(root, slug)))
+    .sort()
+}
+
+export function page(title: string): string {
+  return [`# Program: ${title}`, '', '## Goal', '', '## Decisions', '', '## Map', '', '| line | lane | brief |', '|---|---|---|', '', '## Notes', ''].join('\n')
+}
+
+export function mapLines(text: string): MapLine[] {
+  return table(section(text, 'Map')).map(([id = '', lane = '', brief = '']) => ({ id, lane, brief }))
+}
+
+const cell = (text: string): string => text.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|')
+
+export function addMapLine(text: string, line: MapLine): string {
+  const body = section(text, 'Map') || '| line | lane | brief |\n|---|---|---|'
+  return replaceSection(text, 'Map', `${body}\n| ${line.id} | ${cell(line.lane)} | ${cell(line.brief)} |`)
+}

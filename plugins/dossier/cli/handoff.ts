@@ -81,7 +81,7 @@ export function cmdHandoff(cwd: string, args: Args): string {
   return out.join('\n')
 }
 
-function statusOf(root: string, dossier: Dossier, states: ReadonlyMap<string, State>): string {
+export function statusOf(root: string, dossier: Dossier, states: ReadonlyMap<string, State>): string {
   const parts = [dossier.slug, header(read(dossier.file)).state ?? '?']
   const hold = holdOf(root, dossier)
   const all = rowsOf(dossier).filter((r) => r.state !== 'drop' && r.state !== 'later')
