@@ -168,9 +168,19 @@ export function rows(text: string): ReturnType<typeof scanRows> {
   return scanRows(body, range.start + 1)
 }
 
+function rowSpan(text: string): { start: number; end: number } {
+  return sectionRange(text, 'Rows') ?? { start: 0, end: text.split('\n').length }
+}
+
+export function spanRows(text: string): ReturnType<typeof scanRows> {
+  const { start, end } = rowSpan(text)
+  return scanRows(text.split('\n').slice(start, end).join('\n'), start + 1)
+}
+
 export function setRow(text: string, row: Row, render: string): string {
   const all = text.split('\n')
-  const at = all.findIndex((line) => line.startsWith(`- ${row.id} `))
+  const { start, end } = rowSpan(text)
+  const at = all.findIndex((line, index) => index >= start && index < end && line.startsWith(`- ${row.id} `))
   if (at < 0) return text
   all[at] = render
   return all.join('\n')

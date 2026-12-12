@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'vitest'
 import { formatRow, parseRow, scanRows, shapeErrors, trigger } from '../engine/rows.ts'
-import { ds, file, repo } from './kit.ts'
+import { setRow } from '../engine/plan.ts'
+import { ds, file, planned, repo } from './kit.ts'
 
 const PAUSE_ERROR = /names paused but does not start with it/
 
@@ -55,6 +56,26 @@ test('pause not first: ds set refuses the row, and ds triage lists a hand-writte
     shape.filter((flag) => PAUSE_ERROR.test(flag.why)).map((flag) => flag.title.slice(0, 5)),
     ['- O8 '],
   )
+})
+
+test('setRow: set changes the row line, not an ID-led line in another section', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const edge = '- O1 passes because b exists → O1'
+  const copy = '- O2 done A Old copy · abc'
+  file(path, file(path).replace('- b exists already → b-exists', `- b exists already → b-exists\n${edge}\n${copy}`))
+  assert.equal(ds(cwd, 'set', 'O1', 'now').code, 0)
+  assert.equal(ds(cwd, 'set', 'O2', 'now').code, 0)
+  const plan = file(path)
+  assert.ok(plan.includes(`${edge}\n${copy}\n`))
+  assert.match(plan, /## Rows\n\n- O1 now A Add the b module\n- O2 now A Add the c module\n/)
+
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(register, '# Open work\n\n- O50 next A Loose work\n')
+  assert.equal(ds(cwd, 'set', 'O50', 'wait').code, 0)
+  assert.match(file(register), /^- O50 wait A Loose work$/m)
+  const loose = { id: 'O50', state: 'wait', who: 'A', title: 'Loose work', tail: '' } as const
+  assert.equal(setRow(file(register), loose, '- O50 now A Loose work'), '# Open work\n\n- O50 now A Loose work\n')
 })
 
 test('a row reads and writes back the same', () => {

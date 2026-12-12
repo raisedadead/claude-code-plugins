@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { defaultBase, globMatch } from '../engine/branch.ts'
-import { appendRow, type Check, checks, commits, header, lint, planHash, rows, section, setHeader, setRow, template } from '../engine/plan.ts'
+import { appendRow, type Check, checks, commits, header, lint, planHash, rows, section, setHeader, setRow, spanRows, template } from '../engine/plan.ts'
 import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
@@ -88,7 +88,7 @@ function rowFiles(root: string): string[] {
 
 function findRow(root: string, id: string): { file: string; row: Row } {
   for (const file of rowFiles(root)) {
-    const found = scanRows(read(file)).rows.find((row) => row.id === id)
+    const found = spanRows(read(file)).rows.find((row) => row.id === id)
     if (found) return { file, row: found }
   }
   throw new Refusal(`no row ${id} in OPEN-WORK.md or a live dossier`)
