@@ -25,9 +25,9 @@ import {
   type Dossier,
   dossierHome,
   ledgerRoot,
-  linkSession,
   log,
   now,
+  pinSession,
   read,
   readOr,
   REGISTER_HEAD,
@@ -39,7 +39,7 @@ import {
   write,
 } from '../engine/store.ts'
 import { render, triage, writeLaterView } from '../engine/triage.ts'
-import { type Args, dossierOf, findingsOf, flag, guard, lastPlanCheck, runChecks, verdictOf } from './plan.ts'
+import { type Args, dossierOf, findingsOf, flag, guard, lastPlanCheck, runChecks, verdictOf, workOn } from './plan.ts'
 
 function optionalDossier(cwd: string, args: Args): Dossier | undefined {
   let dossier: Dossier
@@ -52,7 +52,7 @@ function optionalDossier(cwd: string, args: Args): Dossier | undefined {
   const own = header(read(dossier.file)).branch
   const branch = currentBranch(cwd)
   const picked = flag(args, 'dossier') || process.env.DS_DOSSIER || (own && (sameBranch(own, branch) || branch.startsWith(`${own}-lane-`)))
-  if (picked) linkSession(dossier)
+  if (picked) pinSession(dossier)
   return dossier
 }
 
@@ -113,7 +113,7 @@ export function cmdRecordReview(cwd: string, args: Args): string {
 }
 
 export function cmdShape(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const text = read(dossier.file)
   const head = header(text)

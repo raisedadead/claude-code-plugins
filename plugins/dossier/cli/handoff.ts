@@ -4,8 +4,8 @@ import { header, lint, noteOf, planHash, rows } from '../engine/plan.ts'
 import { isOpen, ready, type State, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
-import { currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, read, rootsOf, sessionsOf, workTree, worklog } from '../engine/store.ts'
-import { type Args, checkedText, dossierOf, flag, lastPlanCheck, rowsOf, scopeMoved } from './plan.ts'
+import { currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, pinOf, read, workTree, worklog } from '../engine/store.ts'
+import { type Args, checkedText, dossierOf, flag, lastPlanCheck, rowsOf, scopeMoved, workOn } from './plan.ts'
 
 const GREEN = new Set(['success', 'skipped', 'neutral'])
 
@@ -110,7 +110,7 @@ export function cmdStatus(cwd: string, _args: Args): string {
   return (own.length === 1 ? own : live).map(line).join('\n')
 }
 
-function rowsEntry(root: string, dossier: Dossier, states: ReadonlyMap<string, State>, session: string | undefined): object {
+function rowsEntry(root: string, dossier: Dossier, states: ReadonlyMap<string, State>, pin: string | undefined): object {
   const text = read(dossier.file)
   const kept = rows(text).rows.filter((r) => r.state !== 'drop')
   const hold = holdOf(root, dossier)
@@ -121,7 +121,7 @@ function rowsEntry(root: string, dossier: Dossier, states: ReadonlyMap<string, S
     state: header(text).state ?? '?',
     done: kept.filter((r) => r.state === 'done').length,
     rows: kept.length,
-    pinned: session !== undefined && sessionsOf(dossier).includes(session),
+    pinned: dossier.dir === pin,
     needs: hold ? [] : kept.filter((r) => waitsOnOperator(r, states)).map((r) => r.id),
     ...(hold ? { hold: { id: hold.id, state: hold.state, tail: hold.tail, after: !ready(hold, states) } } : {}),
     items: kept
@@ -133,23 +133,35 @@ function rowsEntry(root: string, dossier: Dossier, states: ReadonlyMap<string, S
   }
 }
 
+function rootOrNone(cwd: string): string | undefined {
+  try {
+    return ledgerRoot(cwd)
+  } catch (error) {
+    if (error instanceof Refusal) return undefined
+    throw error
+  }
+}
+
+function pinnedElsewhere(pin: string, root: string | undefined): object[] {
+  const other = resolve(pin, '..', '..', '..')
+  if (other === root) return []
+  try {
+    const states = rowStates(other)
+    return liveDossiers(other)
+      .filter((d) => d.dir === pin)
+      .map((d) => ({ ...rowsEntry(other, d, states, pin), repo: other }))
+  } catch {
+    return []
+  }
+}
+
 export function cmdRows(cwd: string, args: Args): string {
-  const root = ledgerRoot(cwd)
-  const states = rowStates(root)
+  const root = rootOrNone(cwd)
   const session = flag(args, 'session')
-  const own = liveDossiers(root).map((d) => rowsEntry(root, d, states, session))
-  const others = (session === undefined ? [] : rootsOf(session))
-    .filter((other) => other !== resolve(root))
-    .flatMap((other) => {
-      try {
-        const theirs = rowStates(other)
-        return liveDossiers(other)
-          .filter((d) => sessionsOf(d).includes(session ?? ''))
-          .map((d) => ({ ...rowsEntry(other, d, theirs, session), repo: other }))
-      } catch {
-        return []
-      }
-    })
+  const pin = session === undefined ? undefined : pinOf(session)
+  const states = root === undefined ? new Map<string, State>() : rowStates(root)
+  const own = root === undefined ? [] : liveDossiers(root).map((d) => rowsEntry(root, d, states, pin))
+  const others = pin === undefined ? [] : pinnedElsewhere(pin, root)
   return JSON.stringify({ dossiers: [...own, ...others] })
 }
 
@@ -177,7 +189,7 @@ type Run = {
 const RUN_FIELDS = 'databaseId,name,status,conclusion,url,workflowName,event,createdAt'
 
 export function cmdCi(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   const head = header(read(dossier.file))
   const branch = head.branch ?? ''
   const tree = workTree(cwd)

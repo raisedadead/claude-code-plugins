@@ -1,6 +1,6 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { shippedName } from './branch.ts'
 import { header, rows, setHeader } from './plan.ts'
 import { idNumber, type Row } from './rows.ts'
@@ -90,32 +90,24 @@ export function holdOf(root: string, dossier: Dossier): Row | undefined {
   return line && line.state !== 'now' && line.state !== 'next' ? line : undefined
 }
 
-export function sessionsOf(dossier: Dossier): string[] {
+function sessionsOf(dossier: Dossier): string[] {
   return readOr(sessionsFile(dossier))
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
 }
 
-const rootsFile = (id: string): string => join(stateDir(), 'sessions', id)
+const pinFile = (id: string): string => join(stateDir(), 'sessions', id)
 
-export function rootsOf(id: string): string[] {
-  if (!SESSION_ID.test(id)) return []
-  const lines = readOr(rootsFile(id))
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-  return [...new Set(lines)]
+export function pinOf(id: string): string | undefined {
+  if (!SESSION_ID.test(id)) return undefined
+  return readOr(pinFile(id)).split('\n')[0]?.trim() || undefined
 }
 
-export function linkSession(dossier: Dossier): void {
+export function pinSession(dossier: Dossier): void {
   const id = process.env.CLAUDE_CODE_SESSION_ID ?? ''
   if (!SESSION_ID.test(id)) return
-  const root = resolve(dossier.dir, '..', '..', '..')
-  if (!rootsOf(id).includes(root)) {
-    mkdirSync(dirname(rootsFile(id)), { recursive: true })
-    appendFileSync(rootsFile(id), `${root}\n`)
-  }
+  write(pinFile(id), realpathSync(dossier.dir))
   if (!sessionsOf(dossier).includes(id)) appendFileSync(sessionsFile(dossier), `${id}\n`)
 }
 

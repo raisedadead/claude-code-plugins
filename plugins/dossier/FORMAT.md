@@ -12,7 +12,7 @@ Every shape here is read by a `ds` command. `ds lint` checks the plan file, and 
     ├── <YYYY-MM-DD>-<slug>/
     │   ├── DOSSIER.md           the plan
     │   ├── worklog.md           one line per ds command; notes through ds log
-    │   ├── .sessions            one Claude Code session id per line, of each session whose ds command used the dossier
+    │   ├── .sessions            one Claude Code session id per line, of each session that pinned the dossier
     │   ├── missions/O<N>.md     task files, from ds mission
     │   ├── pack-plan.md         from ds pack plan
     │   ├── plan-check-<N>.md    the findings of plan check N, at the path that pack-plan.md names
@@ -110,19 +110,19 @@ A program is a plan of dossiers and operator steps. A ledger holds any number of
 
 ## ds rows
 
-The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`, one entry for each live dossier of the ledger, in the order of `ds triage`:
+The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`, one entry for each live dossier of the ledger, in the order of `ds triage`, then the session's pinned dossier when it is in another repo. Outside a git repo it prints only that pinned dossier, or an empty list, and exits 0:
 
 - `slug`, and `state`, the stage.
 - `rows`: the rows that are not `drop`. `done`: those in `done`.
 - `next`: the first ready agent row, as `<id> <title>`, as `ds triage` gives it; absent when none is ready or the dossier is held.
-- `pinned`: the `.sessions` file of the dossier holds the `--session` id. With no `--session`, no dossier is pinned.
+- `pinned`: the dossier is the one that the `--session` session works on. A session has at most one pin. The plan, build and ship commands move it to their dossier: `new`, `check`, `pack plan`, `record plan`, `amend`, `anchors`, `next`, `mission`, `verify`, `done`, `integrate`, `pack review` and `record review` when they pick a dossier, `shape` and `ci`, also when the command refuses after it picks the dossier. Reads (`handoff`, `lint`, `lanes`, `path`, `status`, `rows`, `ship-args`, `program status`), row edits (`add`, `set`, `log`) and `close` do not move it. The pin ends when its dossier closes. Each pin writes the real path of the dossier folder as the first line of `~/.local/state/ds/sessions/<session id>`, and appends the session id to the dossier's `.sessions` file once. A first line that is not the folder of a live dossier pins nothing. With no `--session`, no dossier is pinned.
 - `needs`: the IDs of the rows that wait on the operator, by the rule of `ds status`. A held dossier has none.
 - `hold`: `{ id, state, tail, after }` of the dossier's own line, only when the dossier is held. `after` is true when the line waits on rows that are not done.
 - `items`: the rows that are not `done` or `drop`, in plan order, each `{ id, state, who, title, tail }`, with `note`, the text under its `### O<N>`, when it has one.
 
-- `repo`: only on a dossier of another repo. Each `ds` command that links a session to a dossier also adds the dossier's ledger root to `~/.local/state/ds/sessions/<session id>`, once. `ds rows --session <id>` then adds the live dossiers of those other roots that the session used, pinned, with `repo` set to the root. A root that is gone or cannot be read, or a dossier that closed, is left out.
+- `repo`: only on the pinned dossier when it is in another repo, or when `ds rows` runs outside a repo; it is that dossier's ledger root. A root that is gone or cannot be read, or a dossier that closed, is left out.
 
-`ds rows` writes nothing and links no session (`tests/test_ds_rows.ts`).
+`ds rows` writes nothing and pins nothing (`tests/test_ds_rows.ts`).
 
 ## Verdicts
 

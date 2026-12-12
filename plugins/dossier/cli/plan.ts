@@ -11,8 +11,8 @@ import {
   ledgerFiles,
   ledgerRoot,
   ownLine,
-  linkSession,
   liveDossiers,
+  pinSession,
   log,
   now,
   read,
@@ -34,8 +34,11 @@ export const flag = (args: Args, name: string): string | undefined => {
   return typeof value === 'string' ? value : undefined
 }
 export function dossierOf(cwd: string, args: Args): Dossier {
-  const dossier = resolveDossier(cwd, flag(args, 'dossier'))
-  linkSession(dossier)
+  return resolveDossier(cwd, flag(args, 'dossier'))
+}
+export function workOn(cwd: string, args: Args): Dossier {
+  const dossier = dossierOf(cwd, args)
+  pinSession(dossier)
   return dossier
 }
 
@@ -57,7 +60,7 @@ export function cmdNew(cwd: string, args: Args): string {
   const dossier = { dir, name, slug, file: join(dir, 'DOSSIER.md') }
   if (adopted) log(dossier, `adopt ${id} was: ${formatRow(adopted).slice(id.length + 3)}`)
   log(dossier, `new ${slug} branch ${branch} row ${id}`)
-  linkSession(dossier)
+  pinSession(dossier)
   return `${dossier.file}`
 }
 
@@ -104,7 +107,6 @@ function logFor(root: string, file: string, line: string): void {
   const dossier = liveDossiers(root).find((d) => d.file === file)
   if (!dossier) return
   log(dossier, line)
-  linkSession(dossier)
 }
 
 export function guard(cwd: string, dossier: Dossier): void {
@@ -217,7 +219,7 @@ function sampleRun(dossier: Dossier, check: Check): Sample {
 }
 
 export function cmdCheck(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   const baseline = Boolean(args.flags.baseline)
   const result = runChecks(cwd, dossier, baseline)
   const label = baseline ? 'BASELINE' : 'CHECK'
@@ -231,7 +233,7 @@ export function cmdCheck(cwd: string, args: Args): string {
 const CITE = /(?<![\w/.-])((?:[\w.-]+\/)*[\w.-]+\.\w+):(\d+)(?:-(\d+))?/g
 
 export function cmdPackPlan(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   const text = read(dossier.file)
   const hash = planHash(text)
   if (!worklog(dossier).some((line) => line.endsWith(`check --baseline OK ${hash}`))) throw new Refusal('run ds check --baseline on this plan first')
@@ -327,7 +329,7 @@ export function scopeMoved(dossier: Dossier, text: string): 'Goal' | 'Scope' | u
 }
 
 export function cmdRecordPlan(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   const path = args._[0] ? resolve(cwd, args._[0]) : ''
   if (!path || !existsSync(path)) throw new Refusal('usage: ds record plan <findings file>', 2)
   const findings = read(path)
@@ -362,7 +364,7 @@ function unruled(root: string, findings: Finding[], rulings: string): string[] {
 }
 
 export function cmdAmend(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   const path = args._[0] ? resolve(cwd, args._[0]) : ''
   if (!path || !existsSync(path)) throw new Refusal('usage: ds amend <rulings file>', 2)
   const rulings = read(path)

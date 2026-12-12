@@ -5,7 +5,7 @@ import { formatRow, isOpen, ready, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal } from '../engine/sh.ts'
 import { currentBranch, type Dossier, ledgerRoot, log, read, workTree, worklog, write } from '../engine/store.ts'
-import { type Args, dossierOf, guard, rowsOf, runChecks, setState, startLine } from './plan.ts'
+import { type Args, dossierOf, guard, rowsOf, runChecks, setState, startLine, workOn } from './plan.ts'
 
 function plannedFor(dossier: Dossier, id: string): Planned {
   const found = commits(read(dossier.file)).find((c) => c.rows.includes(id))
@@ -14,7 +14,7 @@ function plannedFor(dossier: Dossier, id: string): Planned {
 }
 
 export function cmdAnchors(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const text = read(dossier.file)
   const errors = lint(text)
@@ -63,7 +63,7 @@ export function cmdLanes(cwd: string, args: Args): string {
 }
 
 export function cmdNext(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))
@@ -80,7 +80,7 @@ export function cmdNext(cwd: string, args: Args): string {
 }
 
 export function cmdMission(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const id = args._[0] ?? ''
   const text = read(dossier.file)
@@ -123,7 +123,7 @@ export function cmdMission(cwd: string, args: Args): string {
 }
 
 export function cmdVerify(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const id = args._[0] ?? ''
   const text = read(dossier.file)
@@ -154,7 +154,7 @@ export function cmdVerify(cwd: string, args: Args): string {
 }
 
 export function cmdDone(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   const id = args._[0] ?? ''
   const cite = typeof args.flags.cite === 'string' ? args.flags.cite : undefined
   if (cite) return setState(ledgerRoot(cwd), id, 'done', cite)
@@ -175,7 +175,7 @@ function headerOfText(dossier: Dossier): Record<string, string> {
 }
 
 export function cmdIntegrate(cwd: string, args: Args): string {
-  const dossier = dossierOf(cwd, args)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const lane = args._[0] ?? ''
   const main = headerOfText(dossier).branch ?? ''

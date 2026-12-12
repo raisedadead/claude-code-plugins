@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, chmodSync, existsSync, rmSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 import { ds, file, planned, repo, sh } from './kit.ts'
@@ -17,6 +18,20 @@ type Listed = {
   items: { id: string; note?: string }[]
 }
 const listed = (cwd: string, ...argv: string[]): Listed[] => JSON.parse(ds(cwd, 'rows', '--json', ...argv).out).dossiers
+const pins = (cwd: string, session: string): [string, string | undefined][] =>
+  listed(cwd, '--session', session)
+    .filter((d) => d.pinned)
+    .map((d) => [d.slug, d.repo])
+const as = <T>(session: string, run: () => T): T => {
+  process.env.CLAUDE_CODE_SESSION_ID = session
+  try {
+    return run()
+  } finally {
+    delete process.env.CLAUDE_CODE_SESSION_ID
+  }
+}
+const dossierFile = (cwd: string, slug: string): string =>
+  join(sh(cwd, 'git rev-parse --show-toplevel'), '.scratchpad/dossier', sh(cwd, `ls .scratchpad/dossier | grep ${slug}`), 'DOSSIER.md')
 
 test('ds rows: each live dossier with its counts, its operator rows and its open rows in plan order', () => {
   const cwd = repo()
@@ -39,105 +54,148 @@ test('ds rows: each live dossier with its counts, its operator rows and its open
   ])
 })
 
-test('ds rows: --session pins only the dossiers that session used, and the verb links no session', () => {
+test('ds rows: a session pins only the dossier of its last plan, build or ship command', () => {
+  const other = repo()
+  planned(other)
+  const otherRoot = sh(other, 'git rev-parse --show-toplevel')
   const cwd = repo()
-  process.env.CLAUDE_CODE_SESSION_ID = 's-one'
-  const path = planned(cwd)
-  delete process.env.CLAUDE_CODE_SESSION_ID
-  const other = ds(cwd, 'new', 'other').out
+  planned(cwd)
+  ds(cwd, 'new', 'second')
+  assert.deepEqual(pins(cwd, 's-one'), [], 'no command yet')
+  as('s-one', () => ds(cwd, 'next', '--dossier', 'demo'))
   assert.deepEqual(
     listed(cwd, '--session', 's-one').map((d) => [d.slug, d.pinned]),
     [
       ['demo', true],
-      ['other', false],
+      ['second', false],
     ],
   )
   assert.deepEqual(
     listed(cwd).map((d) => d.pinned),
     [false, false],
+    'no session, no pin',
   )
-  process.env.CLAUDE_CODE_SESSION_ID = 's-two'
-  listed(cwd, '--session', 's-two')
-  delete process.env.CLAUDE_CODE_SESSION_ID
-  assert.equal(existsSync(join(dirname(other), '.sessions')), false)
-  assert.deepEqual(
-    listed(cwd, '--session', 's-two').map((d) => d.pinned),
-    [false, false],
-  )
-  assert.ok(existsSync(join(dirname(path), '.sessions')))
+  as('s-one', () => ds(cwd, 'new', 'third'))
+  assert.deepEqual(pins(cwd, 's-one'), [['third', undefined]], 'ds new moves the pin')
+  as('s-one', () => ds(other, 'next'))
+  assert.deepEqual(pins(cwd, 's-one'), [['demo', otherRoot]], 'a dossier of another repo, once, with its repo')
+  assert.deepEqual(pins(other, 's-one'), [['demo', undefined]])
+  const link = join(dirname(cwd), 'link')
+  symlinkSync(cwd, link)
+  process.env.DS_ROOT = link
+  as('s-one', () => ds(link, 'next', '--dossier', 'second'))
+  delete process.env.DS_ROOT
+  assert.deepEqual(pins(cwd, 's-one'), [['second', undefined]], 'a pin made through a symlinked root')
+  const second = dossierFile(cwd, 'second')
+  file(second, file(second).replace('state: plan', 'state: done'))
+  assert.deepEqual(pins(cwd, 's-one'), [], 'the pinned dossier closed')
+  assert.deepEqual(pins(other, 's-one'), [])
 })
 
-test('ds rows: --session adds the live dossiers that session used in other repos, each with its repo, once', () => {
+test('ds rows: each plan, build or ship command moves the pin, also when it refuses', () => {
+  const cwd = repo()
+  planned(cwd)
+  const other = ds(cwd, 'new', 'other').out
+  const findings = join(dirname(other), 'findings.md')
+  file(findings, 'note: x\nVERDICT: CHANGES\n')
+  const verbs = [
+    ['check'],
+    ['pack', 'plan'],
+    ['record', 'plan', findings],
+    ['amend', findings],
+    ['anchors'],
+    ['next'],
+    ['mission', 'O9'],
+    ['verify', 'O9'],
+    ['done', 'O9'],
+    ['integrate', 'lane'],
+    ['pack', 'review'],
+    ['record', 'review', findings],
+    ['shape'],
+    ['ci'],
+  ]
+  for (const argv of verbs) {
+    as('s-one', () => {
+      ds(cwd, 'next', '--dossier', 'demo')
+      ds(cwd, ...argv, '--dossier', 'other')
+    })
+    assert.deepEqual(pins(cwd, 's-one'), [['other', undefined]], argv.join(' '))
+  }
+})
+
+test('ds rows: a read or a row edit moves no pin', () => {
+  const cwd = repo()
+  const state = process.env.DS_STATE_DIR ?? ''
+  planned(cwd)
+  const other = ds(cwd, 'new', 'other').out
+  as('s-one', () => {
+    ds(cwd, 'next', '--dossier', 'demo')
+    const added = ds(cwd, 'add', 'A row', '--dossier', 'other').out.split(' ')[1] ?? ''
+    for (const argv of [
+      ['handoff', '--dossier', 'other'],
+      ['lint', '--dossier', 'other'],
+      ['path', '--dossier', 'other'],
+      ['lanes', '--dossier', 'other'],
+      ['ship-args', '--dossier', 'other'],
+      ['status'],
+      ['rows', '--json', '--session', 's-one'],
+      ['log', 'a note', '--dossier', 'other'],
+      ['set', added, 'drop', 'not needed'],
+    ])
+      ds(cwd, ...argv)
+  })
+  assert.deepEqual(pins(cwd, 's-one'), [['demo', undefined]])
+  assert.equal(existsSync(join(dirname(other), '.sessions')), false, 'no read or row edit records the session')
+  as('s-one', () => assert.equal(ds(cwd, 'close', 'stopped', '--dossier', 'other').code, 0))
+  assert.deepEqual(pins(cwd, 's-one'), [['demo', undefined]], 'closing another dossier keeps the pin')
+  listed(cwd, '--session', 's-two')
+  assert.equal(existsSync(join(state, 'sessions', 's-two')), false, 'ds rows writes no pin')
+})
+
+test('ds rows: a sessions file of ledger roots pins nothing', () => {
   const other = repo()
   planned(other)
+  const otherRoot = sh(other, 'git rev-parse --show-toplevel')
   const cwd = repo()
-  const state = process.env.DS_STATE_DIR
-  process.env.CLAUDE_CODE_SESSION_ID = 's-one'
-  ds(other, 'lint')
-  ds(cwd, 'new', 'mine')
-  ds(cwd, 'lint')
-  delete process.env.CLAUDE_CODE_SESSION_ID
-  const root = sh(other, 'git rev-parse --show-toplevel')
-  assert.deepEqual(
-    listed(cwd, '--session', 's-one').map((d) => [d.slug, d.pinned, d.repo]),
-    [
-      ['mine', true, undefined],
-      ['demo', true, root],
-    ],
-  )
-  assert.equal(
-    file(join(state ?? '', 'sessions', 's-one'))
-      .split('\n')
-      .filter(Boolean).length,
-    2,
-    'one line per root',
-  )
-  assert.deepEqual(
-    listed(cwd, '--session', 's-two').map((d) => d.slug),
-    ['mine'],
-  )
-  assert.deepEqual(
-    listed(other, '--session', 's-one').map((d) => [d.slug, d.repo]),
-    [
-      ['demo', undefined],
-      ['mine', sh(cwd, 'git rev-parse --show-toplevel')],
-    ],
-  )
-  ds(other, 'new', 'unused')
-  assert.deepEqual(
-    listed(cwd, '--session', 's-one').map((d) => d.slug),
-    ['mine', 'demo'],
-    'a dossier of the other repo that the session never used',
-  )
-  appendFileSync(join(state ?? '', 'sessions', 's-one'), `${root}\n`)
-  assert.deepEqual(
-    listed(cwd, '--session', 's-one').map((d) => d.slug),
-    ['mine', 'demo'],
-    'a root written twice',
-  )
-  const demo = join(root, '.scratchpad/dossier', sh(other, 'ls .scratchpad/dossier | grep demo'), 'DOSSIER.md')
+  planned(cwd)
+  const session = join(process.env.DS_STATE_DIR ?? '', 'sessions', 's-one')
+  file(session, `${otherRoot}\n${sh(cwd, 'git rev-parse --show-toplevel')}\n`)
+  assert.deepEqual(pins(cwd, 's-one'), [], 'the roots an older ds wrote')
+  assert.deepEqual(pins(other, 's-one'), [])
+  as('s-one', () => ds(cwd, 'next'))
+  appendFileSync(session, `${otherRoot}\n`)
+  assert.deepEqual(pins(cwd, 's-one'), [['demo', undefined]], 'a root line an older ds appended after the pin')
+  assert.deepEqual(pins(cwd, '../s-one'), [])
+  as('s-one', () => ds(other, 'next'))
+  const demo = dossierFile(other, 'demo')
   chmodSync(demo, 0)
   assert.deepEqual(
-    listed(cwd, '--session', 's-one').map((d) => d.slug),
-    ['mine'],
-    'an unreadable dossier of the other repo leaves out that repo, not the session repo',
+    listed(cwd, '--session', 's-one').map((d) => [d.slug, d.pinned]),
+    [['demo', false]],
+    'an unreadable pinned dossier leaves out its repo, not this one',
   )
   chmodSync(demo, 0o644)
-  file(demo, file(demo).replace('state: plan', 'state: done'))
+  rmSync(otherRoot, { recursive: true, force: true })
   assert.deepEqual(
-    listed(cwd, '--session', 's-one').map((d) => d.slug),
-    ['mine'],
-    'a closed dossier of the other repo',
+    listed(cwd, '--session', 's-one').map((d) => [d.slug, d.pinned]),
+    [['demo', false]],
+    'the repo of the pin is gone',
   )
-  rmSync(root, { recursive: true, force: true })
+})
+
+test('ds rows: outside a git repo lists only the pinned dossier', () => {
+  const cwd = repo()
+  planned(cwd)
+  ds(cwd, 'new', 'other')
+  const outside = mkdtempSync(join(tmpdir(), 'ds-outside-'))
+  assert.deepEqual(ds(outside, 'rows', '--json'), { code: 0, out: '{"dossiers":[]}', err: '' })
+  assert.deepEqual(listed(outside, '--session', 's-one'), [])
+  as('s-one', () => ds(cwd, 'next', '--dossier', 'demo'))
   assert.deepEqual(
-    listed(cwd, '--session', 's-one').map((d) => d.slug),
-    ['mine'],
+    listed(outside, '--session', 's-one').map((d) => [d.slug, d.pinned, d.repo]),
+    [['demo', true, sh(cwd, 'git rev-parse --show-toplevel')]],
   )
-  assert.deepEqual(
-    listed(cwd, '--session', '../s-one').map((d) => d.slug),
-    ['mine'],
-  )
+  assert.deepEqual(listed(outside, '--session', 's-two'), [])
 })
 
 test('ds rows: a held dossier carries its hold and needs nothing', () => {

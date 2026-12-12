@@ -49,7 +49,7 @@ export const COMMANDS: Record<string, Command> = {
   rows: {
     run: cmdRows,
     usage:
-      'rows --json [--session <id>]  JSON: each live dossier with its stage, counts, hold, the rows that wait on the operator and its open rows with their notes; pinned marks the dossiers that session used; writes nothing',
+      'rows --json [--session <id>]  JSON: each live dossier with its stage, counts, hold, the rows that wait on the operator and its open rows with their notes; pinned marks the one dossier that session works on, also from another repo or outside a repo; writes nothing',
   },
   ci: { run: cmdCi, usage: 'ci  wait for the CI runs of the branch tip, pushed on the branch or on the base (exit 1: a run failed)' },
   path: { run: cmdPath, usage: 'path  the live dossier folder' },

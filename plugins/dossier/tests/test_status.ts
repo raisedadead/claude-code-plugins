@@ -101,23 +101,25 @@ test('status with no session puts the dossier of the current branch alone, and l
   assert.equal(ds(cwd, 'status').out, DEMO, 'the name that a ship gave the branch')
 })
 
-test('rows --session pins only the live dossiers that session used, and none for a session that used none', () => {
+test('rows --session pins the dossier that session works on, and none for a session that worked on none', () => {
   const cwd = repo()
   process.env.CLAUDE_CODE_SESSION_ID = 's-one'
   const path = planned(cwd)
   delete process.env.CLAUDE_CODE_SESSION_ID
   const other = ds(cwd, 'new', 'other').out
   sh(cwd, 'git checkout -q -b demo')
-  assert.equal(used(cwd, 's-one'), 'demo', 'ds new links the session')
-  assert.equal(used(cwd, 's-two'), '', 'a session that used no dossier, also on the branch of one')
+  assert.equal(used(cwd, 's-one'), 'demo', 'ds new pins the session')
+  assert.equal(used(cwd, 's-two'), '', 'a session that worked on no dossier, also on the branch of one')
   process.env.CLAUDE_CODE_SESSION_ID = 's-two'
   ds(cwd, 'lint', '--dossier', 'other')
-  ds(cwd, 'lint', '--dossier', 'other')
-  assert.equal(used(cwd, 's-two'), 'other', 'a verb that names a dossier links the session')
-  assert.equal(file(join(dirname(other), '.sessions')), 's-two\n', 'two uses give one line')
+  assert.equal(used(cwd, 's-two'), '', 'a read pins nothing')
+  ds(cwd, 'next', '--dossier', 'other')
+  ds(cwd, 'next', '--dossier', 'other')
+  assert.equal(used(cwd, 's-two'), 'other', 'a build command pins the session')
+  assert.equal(file(join(dirname(other), '.sessions')), 's-two\n', 'two pins give one line')
   assert.equal(ds(cwd, 'set', 'O3', 'done', 'approved').code, 0)
-  assert.equal(used(cwd, 's-two'), 'demo\nother', 'ds set on a dossier row links the session')
-  assert.equal(file(join(dirname(path), '.sessions')), 's-one\ns-two\n')
+  assert.equal(used(cwd, 's-two'), 'other', 'ds set on a row of another dossier moves no pin')
+  assert.equal(file(join(dirname(path), '.sessions')), 's-one\n')
   delete process.env.CLAUDE_CODE_SESSION_ID
 })
 
