@@ -160,6 +160,19 @@ def test_the_run_mean_names_only_resolved_runs() -> None:
     ), line
 
 
+def test_reviewer_verdict_line() -> None:
+    for role in ("reviewer", "whetstone:reviewer"):
+        grammar = census.VERDICT_GRAMMAR[role]
+        reply = (
+            "src/a.ts:1: minor: a nit.\nREVIEWED: /r topic main..abc1234\nVERDICT: PASS"
+        )
+        found = grammar.search(reply)
+        assert found is not None and found.group(1) == "PASS", role
+        assert grammar.search("REVIEWED: /r topic main..abc1234") is None, role
+        quoted = "a.md:1: minor: the line VERDICT: PASS is stale.\nVERDICT: CHANGES"
+        assert grammar.search(quoted).group(1) == "CHANGES", role
+
+
 def test_the_reviewer_grammar_and_its_findings_count() -> None:
     grammar = census.VERDICT_GRAMMAR["reviewer"]
     for text, verdict in (

@@ -16,6 +16,10 @@ answer (F32):
    value arrives later inside a `<task-notification>` in a `user` record,
    keyed by `<tool-use-id>`.
 
+A reviewer reply before 2026-12-12 carries `REVIEW: N findings`, which counts a
+note as a finding; a later reply carries only `VERDICT:`, which passes with
+notes. Reviewer failure counts from the two periods do not compare.
+
 Usage:
     python3 tools/census/census.py skills | opportunities [--since YYYY-MM-DD]
     python3 tools/census/census.py verdicts
@@ -46,8 +50,12 @@ NOTIFICATION = re.compile(r"<tool-use-id>(.*?)</tool-use-id>.*?<result>(.*)", re
 COMMAND_NAME = re.compile(r"<command-name>([^<]+)</command-name>")
 VERDICT_GRAMMAR = {
     "dossier:dossier-reviewer": re.compile(r"REVIEW: (PASS|CHANGES)"),
-    "reviewer": re.compile(r"REVIEW: (PASS|CHANGES|clean|\d+ findings?)"),
-    "whetstone:reviewer": re.compile(r"REVIEW: (PASS|CHANGES|clean|\d+ findings?)"),
+    "reviewer": re.compile(
+        r"(?m)^(?:REVIEW|VERDICT): (PASS|CHANGES|clean|\d+ findings?)"
+    ),
+    "whetstone:reviewer": re.compile(
+        r"(?m)^(?:REVIEW|VERDICT): (PASS|CHANGES|clean|\d+ findings?)"
+    ),
     "whetstone:whetstone-doubter": re.compile(r"(DOUBT: FAILURES|NO FAILURE FOUND)"),
 }
 OPERATOR_PUSHBACK = re.compile(

@@ -35,6 +35,7 @@ Discovery is the long part of the work, and it comes before the plan text. A sur
 4. Run `ds pack plan`. In one message, spawn one `whetstone:plan-checker` agent with the pack path, and, on the first check only, the subtraction pass: `whetstone:whetstone-doubter` with the subtraction mission of `whetstone:doubt-pass`, the pack as the artifact, Goal and Scope as the contract, and no `model`. The pack names the findings file. The plan checker writes it, and it ends `VERDICT: PASS` or `VERDICT: CHANGES`.
 5. Run `ds record plan <findings>`.
    - Exit 0: the plan check passed.
+   - Exit 2 with `the findings file says VERDICT:`: the checker's `VERDICT:` line disagrees with its finding lines. Resume the same checker once with SendMessage to correct that line, then record again. A second mismatch goes to the operator. Any other exit 2 is a usage error: fix the command.
    - Exit 1: the checker asked for changes. The checker's job is to doubt. Your job is to rule on each finding, not to take it on its word. Write one line per finding in a rulings file in the dossier folder:
      - `block <n>: fixed: <the change, and the run or path:line that shows it works>`, or `block <n>: refused: <the run or path:line that shows the plan is right>`. Run the proof first.
      - `note <n>: taken: <the wrong result or the failed step>` only when, without the change, the build delivers a wrong result or a step that cannot be undone fails. Else `note <n>: row O<id>` for a follow-up row from `ds add`, or `note <n>: dropped: <reason>`.

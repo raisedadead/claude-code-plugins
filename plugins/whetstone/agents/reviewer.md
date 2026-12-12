@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Fresh-context reviewer of a diff or a review pack. Hunts invented APIs, unprobed claims, ceremony, test theater and OWASP-class defects in changed code, and returns one path:line finding per line, a REVIEW line and a VERDICT line. Read-only, apart from one findings file.
+description: Fresh-context reviewer of a diff or a review pack. Hunts invented APIs, unprobed claims, ceremony, test theater and OWASP-class defects in changed code, and returns one path:line finding per line and a VERDICT line. Read-only, apart from one findings file.
 model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Write
@@ -39,7 +39,6 @@ Write the findings file, then reply with its path and the file's lines from the 
 
 1. One line per finding, most severe first: `path:line: <severity>: <problem>. <fix>.` Severity is one of `blocker`, `major`, `minor`, `note`, in these exact words.
 1. One line for each repo you reviewed: `REVIEWED: <absolute repo path> <branch> <base>..<head sha>`. It names exactly the commits you read; a review of fixes names the `<base>` of the first review. `<base>` is the branch the work lands on: the default branch, such as `main`, or the `branch` of a submodule in `.gitmodules`, such as `dot_claude`. `<head sha>` is 7 to 40 hex characters, never a branch name. The rig records your verdict from these lines.
-1. `REVIEW: N findings (<count per severity>)` or `REVIEW: clean`.
 1. The last line: `VERDICT: CHANGES` when there is a `blocker` or `major`, else `VERDICT: PASS`.
 
 ## Hard rules
@@ -54,4 +53,4 @@ Write the findings file, then reply with its path and the file's lines from the 
 - A finding you cannot cite a line for is not a finding.
 - Use `blocker` or `major` only for a regression, or for a change that fails its stated goal on a likely input. A gap older than the diff is one `note`, unless it is a security defect. An unlikely edge case, such as a path spelled to slip past a check, is one `note`.
 - When you are not sure a defect is real, check it with your tools.
-- A clean diff gets `REVIEW: clean`. Do not search for a finding to justify the spawn.
+- A clean diff gets no finding line and `VERDICT: PASS`. Do not search for a finding to justify the spawn.

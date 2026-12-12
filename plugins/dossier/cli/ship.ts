@@ -39,7 +39,7 @@ import {
   write,
 } from '../engine/store.ts'
 import { render, triage, writeLaterView } from '../engine/triage.ts'
-import { type Args, dossierOf, findingsOf, flag, guard, lastPlanCheck, runChecks, verdictOf, workOn } from './plan.ts'
+import { type Args, checkedVerdict, dossierOf, findingsOf, flag, guard, lastPlanCheck, REVIEW_LABELS, runChecks, workOn } from './plan.ts'
 
 function optionalDossier(cwd: string, args: Args): Dossier | undefined {
   let dossier: Dossier
@@ -102,8 +102,8 @@ export function cmdPackReview(cwd: string, args: Args): string {
 export function cmdRecordReview(cwd: string, args: Args): string {
   const path = args._[0]
   if (!path || !existsSync(path)) throw new Refusal('usage: ds record review <findings file>', 2)
-  const verdict = verdictOf(read(path))
   const dossier = optionalDossier(cwd, args)
+  const verdict = checkedVerdict(read(path), REVIEW_LABELS)
   if (dossier) {
     log(dossier, `record review ${verdict} ${treeOf(workTree(cwd)).slice(0, 12)} ${path}`)
     if (verdict === 'PASS') write(dossier.file, setHeader(read(dossier.file), 'state', 'ship'))

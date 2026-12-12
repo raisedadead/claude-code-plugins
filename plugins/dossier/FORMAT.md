@@ -126,4 +126,4 @@ The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`
 
 ## Verdicts
 
-A findings file from the plan checker or the reviewer ends with one line, `VERDICT: PASS` or `VERDICT: CHANGES`.
+A findings file from the plan checker or the reviewer ends with one line, `VERDICT: PASS` or `VERDICT: CHANGES`. `ds record plan` and `ds record review` compute the verdict from the first severity label of each finding line: `CHANGES` when a plan-check line is `block:`, or a review line is `blocker:` or `major:`; else `PASS`. A written line that disagrees exits 2 and names both; a file with no `VERDICT:` line exits 1. The reviewers write no count line.

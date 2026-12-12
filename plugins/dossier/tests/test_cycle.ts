@@ -121,7 +121,7 @@ test('a CHANGES verdict asks for a ruling on each finding, and a second record i
   assert.match(ds(cwd, 'record', 'plan', findings).err, /no line VERDICT/)
 })
 
-test('a finding line can start with a list marker or a bold label, and a CHANGES file with no finding line is refused', () => {
+test('a finding line can start with a list marker or a bold label, and a CHANGES file with no block line exits 2', () => {
   const cwd = repo()
   const { path, findings, rulings } = changes(cwd)
   file(findings, '- block: one\n1. **note**: two\n**block:** three\n  * src/a.ts:1: note: four\nThe note: five is prose.\nVERDICT: CHANGES\n')
@@ -132,8 +132,8 @@ test('a finding line can start with a list marker or a bold label, and a CHANGES
   const log = join(dirname(path), 'worklog.md')
   const before = file(log)
   const none = ds(cwd, 'record', 'plan', findings)
-  assert.equal(none.code, 1)
-  assert.match(none.err, /says CHANGES and has no block: or note: line/)
+  assert.equal(none.code, 2)
+  assert.match(none.err, /says VERDICT: CHANGES, but its finding lines say PASS/)
   assert.equal(file(log), before)
 })
 

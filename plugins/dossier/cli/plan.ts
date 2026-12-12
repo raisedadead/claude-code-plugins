@@ -291,6 +291,23 @@ export function verdictOf(findings: string): 'PASS' | 'CHANGES' {
   return found[1] as 'PASS' | 'CHANGES'
 }
 
+const labelOf = (line: string, labels: readonly string[]): string | undefined =>
+  new RegExp(`^\\s*(?:(?:[-*]|\\d+[.)])\\s+)?(?:.*?:\\s*)?\\*{0,2}(${labels.join('|')})\\*{0,2}:\\*{0,2}\\s`).exec(line)?.[1]
+
+export const PLAN_LABELS = { all: ['block', 'note'], changes: ['block'] } as const
+export const REVIEW_LABELS = { all: ['blocker', 'major', 'minor', 'note'], changes: ['blocker', 'major'] } as const
+
+export function checkedVerdict(findings: string, labels: { all: readonly string[]; changes: readonly string[] }): 'PASS' | 'CHANGES' {
+  const written = verdictOf(findings)
+  const hits = findings.split('\n').filter((line) => labels.changes.includes(labelOf(line, labels.all) ?? '')).length
+  const computed = hits ? 'CHANGES' : 'PASS'
+  if (computed === written) return written
+  throw new Refusal(
+    `the findings file says VERDICT: ${written}, but its finding lines say ${computed} (${hits} ${labels.changes.join(' or ')} line${hits === 1 ? '' : 's'}). Resume the same agent once with SendMessage to correct its VERDICT line, then record again; a second mismatch goes to the operator`,
+    2,
+  )
+}
+
 export type Finding = { kind: 'block' | 'note'; n: number; line: string }
 
 export function findingsOf(text: string): Finding[] {
@@ -336,10 +353,8 @@ export function cmdRecordPlan(cwd: string, args: Args): string {
   const path = args._[0] ? resolve(cwd, args._[0]) : ''
   if (!path || !existsSync(path)) throw new Refusal('usage: ds record plan <findings file>', 2)
   const findings = read(path)
-  const verdict = verdictOf(findings)
+  const verdict = checkedVerdict(findings, PLAN_LABELS)
   const found = findingsOf(findings)
-  if (verdict === 'CHANGES' && !found.length)
-    throw new Refusal(`the findings file says CHANGES and ${NO_FINDING}; each finding is one line "<path>:<line>: block: <text>" or "... note: <text>"`)
   const text = read(dossier.file)
   const hash = planHash(text)
   log(dossier, `record plan ${verdict} ${hash} ${path}`)
