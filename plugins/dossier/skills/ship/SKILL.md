@@ -21,7 +21,7 @@ Run each `ds` command below in the dossier worktree, as `cd <worktree path> && d
    - Any other repo: a fast-forward merge of the branch into the base in the main checkout, then the push of the base that the kernel allows.
 6. After the push, run `ds ci` in the background. It waits for the CI runs of the branch tip, pushed on the branch or on the base. For a branch on a fork, it reads the runs in the parent repository too.
    - Exit 0 (`CI: OK` or `CI: NONE`): end the turn as `TURN.md` says.
-   - Exit 1: add one row per failed run with `ds add`, plan its commit, and build it with `/dossier:build`. The fix is a new planned commit.
+   - Exit 1: add one row per failed run with `ds add`, plan its commit, run the plan step that `ds handoff` names, and build it with `/dossier:build`. The fix is a new planned commit.
    - Exit 2: report its error line.
    - Exit 3, a run that waits for approval: end the turn as `TURN.md` says; its Do card holds the URL. Run `ds ci` again only after the operator replies.
    - Exit 3, a run that has not ended: run `ds ci` again in the background, once for the branch tip. A second such exit 3 ends the turn as `TURN.md` says; its Do card holds the URLs that `ds ci` printed. Run `ds ci` again only after the operator replies.

@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build the rows of a checked dossier plan, one row at a time. Invoke when the user says "ds:build", "build the dossier", "build next", or "--auto".
+description: Build the rows of a ready dossier plan, one row at a time. Invoke when the user says "ds:build", "build the dossier", "build next", or "--auto".
 argument-hint: '[--auto]'
 ---
 

@@ -4,6 +4,64 @@ import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 import { checkedPlan, ds, file, planned, recordReview, repo, sh } from './kit.ts'
 
+const small = (text: string): string =>
+  text
+    .replace('| feat(c): add the c module | O2 | lib/** |\n', '')
+    .replace('| c-exists | `test -f lib/c.ts` | exit 0 | no | O2 |\n', '')
+    .replace('- O2 next A Add the c module\n', '')
+    .replace('- O3 wait H Approve the PR\n', '')
+
+test('a one-commit plan with no open operator row is ready from its green baseline', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  file(path, small(file(path)))
+  assert.equal(ds(cwd, 'lint').code, 0, ds(cwd, 'lint').err)
+  assert.equal(ds(cwd, 'next').code, 1, 'no baseline yet')
+  assert.equal(ds(cwd, 'check', '--baseline').code, 0)
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build')
+  assert.equal(ds(cwd, 'next').out, '- O1 next A Add the b module')
+  assert.equal(ds(cwd, 'mission', 'O1').code, 0)
+  file(path, file(path).replace(/(- O1 \w+ A Add the b module\n)/, '$1- O3 wait H Approve the PR\n'))
+  assert.equal(ds(cwd, 'next').code, 1, 'an operator row added after the baseline')
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:plan — ds pack plan and the plan check')
+  ds(cwd, 'set', 'O3', 'later', 'until 2099-01-01')
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'a later operator row is not open')
+  ds(cwd, 'set', 'O3', 'wait', 'paused: after the release')
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'a paused operator row is not open')
+  ds(cwd, 'set', 'O3', 'drop', 'not needed')
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'a dropped operator row is not open')
+  file(path, file(path).replace('"add b"', '"add b now"'))
+  assert.equal(ds(cwd, 'next').code, 1, 'an edit after the baseline')
+  ds(cwd, 'check', '--baseline')
+  assert.equal(ds(cwd, 'anchors').code, 0)
+  ds(cwd, 'add', 'Sign the release', '--who', 'H')
+  assert.equal(ds(cwd, 'next').out, '- O1 now A Add the b module', 'past the plan step, an operator row asks no plan check')
+  const recorded = repo()
+  const big = planned(recorded)
+  ds(recorded, 'check', '--baseline')
+  ds(recorded, 'pack', 'plan')
+  const findings = join(dirname(big), 'plan-check-1.md')
+  file(findings, 'Checks: block: broken. Fix.\nVERDICT: CHANGES\n')
+  assert.equal(ds(recorded, 'record', 'plan', findings).code, 1)
+  file(big, small(file(big)))
+  ds(recorded, 'check', '--baseline')
+  assert.equal(ds(recorded, 'next').code, 1, 'a recorded plan check keeps the checked path')
+  assert.match(ds(recorded, 'handoff').out, /rule on each finding/)
+})
+
+test('next and mission refuse a plan that is not ready', () => {
+  const cwd = repo()
+  planned(cwd)
+  const next = ds(cwd, 'next')
+  assert.equal(next.code, 1)
+  assert.match(next.err, /not ready for its current text.*\/dossier:plan/)
+  assert.equal(ds(cwd, 'mission', 'O1').code, 1)
+  const checked = repo()
+  checkedPlan(checked)
+  assert.equal(ds(checked, 'next').out, '- O1 next A Add the b module')
+  assert.equal(ds(checked, 'mission', 'O1').code, 0)
+})
+
 function build(cwd: string, path: string, subject: string, body = 'x'): void {
   mkdirSync(dirname(join(cwd, path)), { recursive: true })
   writeFileSync(join(cwd, path), `${body}\n`)
@@ -64,7 +122,7 @@ test('anchors wait for a baseline and a passing plan check of the current text',
     assert.equal(ds(cwd, ...step).code, 0)
   file(path, file(path).replace('"add b"', '"add b now"'))
   ds(cwd, 'check', '--baseline')
-  assert.match(ds(cwd, 'anchors').err, /not checked for its current text/)
+  assert.match(ds(cwd, 'anchors').err, /not ready for its current text/)
 })
 
 test('a baseline fails when a check already passes, and passes when a guard fails nothing', () => {
@@ -354,7 +412,7 @@ test('lanes split planned commits by paths and integrate brings a lane back', ()
 
 test('close refuses open rows and new picks its next folder name', () => {
   const cwd = repo()
-  planned(cwd)
+  checkedPlan(cwd)
   assert.match(ds(cwd, 'close', 'stop').err, /open rows/)
   assert.match(ds(cwd, 'new', 'demo', '--dossier', 'x').out, /2026-11-14-demo-2/)
   assert.match(ds(cwd, 'next').err, /more than one live dossier/)

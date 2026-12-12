@@ -1,11 +1,18 @@
 import { join } from 'node:path'
 import { changedPaths, clean, commitsIn, conflicted, fixupTarget, globMatch, mergeBase, onRemote, overlaps, worktreeOf } from '../engine/branch.ts'
-import { checks, type Commit as Planned, commits, edges, header, lint, noteOf, planHash, section, setHeader } from '../engine/plan.ts'
+import { checks, type Commit as Planned, commits, edges, header, lint, noteOf, planHash, planReady, section, setHeader } from '../engine/plan.ts'
 import { formatRow, isOpen, ready, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal } from '../engine/sh.ts'
 import { currentBranch, type Dossier, ledgerRoot, log, read, workTree, worklog, write } from '../engine/store.ts'
 import { type Args, dossierOf, guard, rowsOf, runChecks, setState, startLine, workOn } from './plan.ts'
+
+function mustBeReady(dossier: Dossier): void {
+  if (!planReady(read(dossier.file), worklog(dossier)))
+    throw new Refusal(
+      'the plan is not ready for its current text: it has no passing plan check, or no green baseline; run /dossier:plan, whose next step ds handoff names',
+    )
+}
 
 function plannedFor(dossier: Dossier, id: string): Planned {
   const found = commits(read(dossier.file)).find((c) => c.rows.includes(id))
@@ -22,7 +29,7 @@ export function cmdAnchors(cwd: string, args: Args): string {
   const head = header(text)
   const hash = planHash(text)
   if (!worklog(dossier).some((line) => line.endsWith(`check --baseline OK ${hash}`))) throw new Refusal('run ds check --baseline on this plan first')
-  if (head.checked !== hash) throw new Refusal('the plan is not checked for its current text; ds handoff names the next step')
+  mustBeReady(dossier)
   const tree = workTree(cwd)
   const branch = head.branch ?? ''
   if (currentBranch(tree) !== branch) {
@@ -65,6 +72,7 @@ export function cmdLanes(cwd: string, args: Args): string {
 export function cmdNext(cwd: string, args: Args): string {
   const dossier = workOn(cwd, args)
   guard(cwd, dossier)
+  mustBeReady(dossier)
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))
   const next = firstReady(all, states)
@@ -82,6 +90,7 @@ export function cmdNext(cwd: string, args: Args): string {
 export function cmdMission(cwd: string, args: Args): string {
   const dossier = workOn(cwd, args)
   guard(cwd, dossier)
+  mustBeReady(dossier)
   const id = args._[0] ?? ''
   const text = read(dossier.file)
   const found = rowsOf(dossier).find((r) => r.id === id)

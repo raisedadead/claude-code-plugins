@@ -1,11 +1,12 @@
-# Build loop for a checked dossier
+# Build loop for a ready dossier
 
 Follow the steps in order. The plan header gives the dossier branch and its base.
 
 1. Make the dossier worktree. From the repo, run `wt switch --create <dossier branch> --base <base> --no-cd`. `git worktree list` prints its path. The session stays in the main checkout: run each `ds` command below as `cd <worktree path> && ds ...`. `ds` finds the dossier from any worktree of this repo. Never build in the main checkout.
-2. In the dossier worktree, run `ds anchors` once. It makes one empty commit for each planned commit. It refuses a plan that is not checked for its current text.
+2. In the dossier worktree, run `ds anchors` once. It makes one empty commit for each planned commit. It refuses a plan that is not ready for its current text: one with no passing plan check when it needs one, or with no green baseline.
 3. Run `ds lanes`. It groups the planned commits whose paths are apart. The first lane builds in the dossier worktree. For each other lane, run `wt switch --create <lane branch> --base <dossier branch> --no-cd`.
 4. Run `ds next`. It prints the next row.
+   - Exit 1: the plan is not ready for its text. Go to `/dossier:plan`.
    - Exit 3: no agent row is ready. Release each agent row in `wait` whose tail names a row that is done with `ds set <id> next`, and run `ds next` again. Else end the turn as `TURN.md` says.
    - Exit 4: no open row is left, apart from paused rows, which the close carries to the register. Run `ds check` in the dossier worktree. Then end the turn as `TURN.md` says.
 5. In the row's lane worktree, run `ds mission <id>`. It writes the task file. Read it and make the change it names, in that worktree and only in its paths. Commit with the exact command in the task file: `git commit -m "fixup! <subject>"`.

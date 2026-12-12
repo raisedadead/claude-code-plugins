@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Open a dossier and write its plan with the operator, then get it checked by a fresh agent before any build. Invoke when the user says "ds:plan", "start a dossier", "plan this", "grill me" in a repo with `.scratchpad/dossier/`, or when work needs more than one commit.
+description: Open a dossier and write its plan with the operator, then get it checked by a fresh agent before any build when it has two or more commits or an operator row. Invoke when the user says "ds:plan", "start a dossier", "plan this", "grill me" in a repo with `.scratchpad/dossier/`, or when work needs more than one commit.
 argument-hint: <slug> [goal sentence]
 ---
 
@@ -31,16 +31,16 @@ Discovery is the long part of the work, and it comes before the plan text. A sur
    - **Edge cases**: `- <case> → <row or check>`.
    - **Commits**: the planned commits, with subject, rows and paths. Plan few commits, and keep each one whole.
 2. Run `ds lint` until it prints `LINT: OK`.
-3. Run `ds check --baseline` until it prints `BASELINE: OK`.
-4. Run `ds pack plan`. In one message, spawn one `whetstone:plan-checker` agent with the pack path, and, on the first check only, the subtraction pass: `whetstone:whetstone-doubter` with the subtraction mission of `whetstone:doubt-pass`, the pack as the artifact, Goal and Scope as the contract, and no `model`. The pack names the findings file. The plan checker writes it, and it ends `VERDICT: PASS` or `VERDICT: CHANGES`.
-5. Run `ds record plan <findings>`.
+3. Run `ds check --baseline` until it prints `BASELINE: OK`. A plan of one commit with no open operator row needs no plan check: after a green baseline, `ds handoff` names `/dossier:build`, and steps 4 to 6 do not run.
+4. Run `ds pack plan`. In one message, spawn one `whetstone:plan-checker` agent with the pack path, and, on a plan of 3 or more commits, the subtraction pass: `whetstone:whetstone-doubter` with the subtraction mission of `whetstone:doubt-pass`, the pack as the artifact, Goal and Scope as the contract, and no `model`. Run the subtraction pass once per plan: on the first check, or, while `state: plan`, when an amend first takes the plan to 3 commits. The pack names the findings file. The plan checker writes it, and it ends `VERDICT: PASS` or `VERDICT: CHANGES`.
+5. Run `ds record plan <findings>`. It computes the verdict from the `block:` lines.
    - Exit 0: the plan check passed.
    - Exit 2 with `the findings file says VERDICT:`: the checker's `VERDICT:` line disagrees with its finding lines. Resume the same checker once with SendMessage to correct that line, then record again. A second mismatch goes to the operator. Any other exit 2 is a usage error: fix the command.
    - Exit 1: the checker asked for changes. The checker's job is to doubt. Your job is to rule on each finding, not to take it on its word. Write one line per finding in a rulings file in the dossier folder:
      - `block <n>: fixed: <the change, and the run or path:line that shows it works>`, or `block <n>: refused: <the run or path:line that shows the plan is right>`. Run the proof first.
      - `note <n>: taken: <the wrong result or the failed step>` only when, without the change, the build delivers a wrong result or a step that cannot be undone fails. Else `note <n>: row O<id>` for a follow-up row from `ds add`, or `note <n>: dropped: <reason>`.
      - Then run `ds lint`, `ds check --baseline` and `ds amend <rulings file>`. `ds amend` exits 1 until each finding has a ruling, the lint is clean and the baseline of this text is green.
-   - A plan gets one plan check. Offer or recommend no other; the operator can order one. A changed Goal or Scope is a new plan: `ds amend` exits 1 on it, and steps 4 and 5 run again.
-6. The subtraction pass: show its cuts in one Decide card, one numbered question per cut, with your pick, take or keep, as (a). Take only the cuts the operator picks. Then `ds log "subtract: <its first line>; took <cut numbers or none>"`; without Whetstone, `ds log "subtract: skipped, no Whetstone"`. Until that line is in the worklog, `ds handoff` asks for the cuts. A taken cut changes the plan: run `ds lint`, `ds check --baseline` and `ds amend <notes file>`, where the notes file names the cuts taken.
+   - A plan that needs a plan check gets one. Offer or recommend no other; the operator can order one. A changed Goal or Scope is a new plan: `ds amend` exits 1 on it, and steps 4 and 5 run again.
+6. The subtraction pass, on a plan of 3 or more commits: show its cuts on the same Decide card as any plan-check finding that needs the operator, one numbered question per cut, with your pick, take or keep, as (a). With no such finding, the cuts card is the plan's one card. Take only the cuts the operator picks. Then `ds log "subtract: <its first line>; took <cut numbers or none>"`; without Whetstone, `ds log "subtract: skipped, no Whetstone"`. Until that line is in the worklog, `ds handoff` asks for the cuts. A taken cut changes the plan: run `ds lint`, `ds check --baseline` and `ds amend <notes file>`, where the notes file names the cuts taken.
 
 Before you end each turn, read `${CLAUDE_PLUGIN_ROOT}/TURN.md`. It says how a dossier turn ends. Each grill turn ends on its Decide card. When `ds handoff` asks for the subtraction cuts, the step 6 Decide card ends the turn.

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { header, planHash, rows as dossierRows } from './plan.ts'
+import { header, planReady, rows as dossierRows } from './plan.ts'
 import { type Bad, isOpen, isPaused, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
 import { run } from './sh.ts'
 import { archivedNames, DATE, type Dossier, holdOf, ledgerFiles, liveDossiers, read, readOr, registerFile, scratch, today, worklog, write } from './store.ts'
@@ -93,7 +93,7 @@ export function triage(root: string): Triage {
       const counts: Record<string, number> = {}
       for (const row of source.rows) counts[row.state] = (counts[row.state] ?? 0) + 1
       const next = hold ? undefined : firstReady(source.rows, states)
-      const replan = head.state !== 'plan' && head.checked !== planHash(text)
+      const replan = head.state !== 'plan' && !planReady(text, worklog(source.dossier))
       out.live.push({
         slug: source.dossier.slug,
         state: head.state ?? '?',

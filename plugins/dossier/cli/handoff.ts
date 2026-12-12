@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { commitsIn, fixupTarget, landedOn, REVIEWER, reviewedBy, reviews, sameBranch } from '../engine/branch.ts'
-import { header, lint, noteOf, planHash, rows } from '../engine/plan.ts'
+import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '../engine/plan.ts'
 import { isOpen, ready, type State, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
@@ -66,8 +66,8 @@ export function cmdHandoff(cwd: string, args: Args): string {
     return `held: ${dossier.slug} waits on its line ${hold.id} (${hold.state}${hold.tail ? `: ${hold.tail}` : ''}); resume: ds set ${hold.id} next --who A`
   const text = read(dossier.file)
   const head = header(text)
-  if (head.checked !== planHash(text)) return planStep(cwd, dossier, text)
-  if (head.state === 'plan' && !worklog(dossier).some((line) => line.includes(' subtract: ')))
+  if (!planReady(text, worklog(dossier))) return planStep(cwd, dossier, text)
+  if (head.state === 'plan' && needsCutPass(text) && !worklog(dossier).some((line) => line.includes(' subtract: ')))
     return 'operator: pick the subtraction cuts; then ds log "subtract: ..."'
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))

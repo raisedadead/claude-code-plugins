@@ -108,7 +108,7 @@ test('a plan names what it still needs before the build', () => {
   file(pack, packed)
   file(rulings, 'block 1: refused: x is fine\n')
   assert.equal(ds(cwd, 'amend', rulings).code, 0)
-  assert.match(ds(cwd, 'handoff').out, /^operator: pick the subtraction cuts/)
+  assert.match(ds(cwd, 'handoff').out, /\nnext: \/dossier:build$/)
   file(path, file(path).replace('| b-exists | `test -f src/b.ts`', '| b-exists | `test -s src/b.ts`'))
   ds(cwd, 'check', '--baseline')
   assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:plan — the plan changed after its check: ds amend <notes file>')
@@ -119,19 +119,42 @@ test('a plan names what it still needs before the build', () => {
   assert.match(ds(cwd, 'handoff').out, /^next: \/dossier:plan — ds lint has \d+ problems$/)
 })
 
-test('a checked plan waits for the subtraction cuts, then goes to the build with the operator rows beside it', () => {
+function threeCommits(cwd: string): void {
+  const path = planned(cwd)
+  file(
+    path,
+    file(path)
+      .replace('| feat(c): add the c module | O2 | lib/** |', '| feat(c): add the c module | O2 | lib/** |\n| feat(d): add the d module | O4 | src/d.ts |')
+      .replace('| a-kept |', '| d-exists | `test -f src/d.ts` | exit 0 | no | O4 |\n| a-kept |')
+      .replace('- O3 wait H', '- O4 next A Add the d module\n- O3 wait H'),
+  )
+  const findings = join(dirname(path), 'plan-check.md')
+  file(findings, 'fine\nVERDICT: PASS\n')
+  for (const step of [
+    ['check', '--baseline'],
+    ['pack', 'plan'],
+    ['record', 'plan', findings],
+  ])
+    assert.equal(ds(cwd, ...step).code, 0, step.join(' '))
+}
+
+test('handoff asks for the subtraction cuts only on a plan of three or more commits', () => {
   const cwd = repo()
   checkedPlan(cwd)
-  assert.equal(ds(cwd, 'handoff').out, 'operator: pick the subtraction cuts; then ds log "subtract: ..."')
-  subtracted(cwd)
-  assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build')
+  assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build', 'two commits: no cuts')
   ds(cwd, 'set', 'O2', 'wait', 'ds verify failed twice')
   assert.equal(ds(cwd, 'handoff').out, 'operator: O2 Add the c module · ds verify failed twice\noperator: O3 Approve the PR\nnext: /dossier:build')
+  const big = repo()
+  threeCommits(big)
+  assert.equal(ds(big, 'handoff').out, 'operator: pick the subtraction cuts; then ds log "subtract: ..."', 'three commits')
+  subtracted(big)
+  assert.equal(ds(big, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build')
 })
 
 test('the subtraction gate holds only while the dossier is in plan', () => {
   const cwd = repo()
-  checkedPlan(cwd)
+  threeCommits(cwd)
+  assert.match(ds(cwd, 'handoff').out, /^operator: pick the subtraction cuts/)
   ds(cwd, 'anchors')
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build')
 })

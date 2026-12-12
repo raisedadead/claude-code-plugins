@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { type Row, scanRows } from './rows.ts'
+import { isOpen, type Row, scanRows } from './rows.ts'
 
 export const SECTIONS = ['Goal', 'Scope', 'Decisions', 'Checks', 'Edge cases', 'Commits', 'Rows', 'Notes'] as const
 export type Section = (typeof SECTIONS)[number]
@@ -197,6 +197,19 @@ export function planHash(text: string): string {
   const hash = createHash('sha256')
   for (const name of CHECKED_SECTIONS) hash.update(`## ${name}\n${section(text, name).replace(/\s+$/gm, '')}\n`)
   return hash.digest('hex').slice(0, 12)
+}
+
+export const needsPlanCheck = (text: string): boolean => commits(text).length >= 2 || rows(text).rows.some((r) => r.who === 'H' && isOpen(r))
+
+export const needsCutPass = (text: string): boolean => commits(text).length >= 3
+
+export function planReady(text: string, worklog: readonly string[]): boolean {
+  const hash = planHash(text)
+  const head = header(text)
+  if (head.checked === hash) return true
+  if (worklog.some((line) => / record plan (PASS|CHANGES) /.test(line)) || lint(text).length) return false
+  if (head.state === 'plan' && needsPlanCheck(text)) return false
+  return worklog.some((line) => line.endsWith(`check --baseline OK ${hash}`))
 }
 
 export function subjectErrors(subject: string): string[] {
