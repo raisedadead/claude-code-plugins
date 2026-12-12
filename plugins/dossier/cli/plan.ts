@@ -22,6 +22,7 @@ import {
   resolveDossier,
   takeId,
   today,
+  tomorrow,
   workTree,
   worklog,
   write,
@@ -127,6 +128,8 @@ export function startLine(cwd: string, dossier: Dossier, verb: string): void {
   log(dossier, `${verb} ${line.id} next->now`)
 }
 
+const deferred = (state: State, tail: string): string => (state === 'later' && !tail ? `until ${tomorrow()}` : tail)
+
 export function cmdAdd(cwd: string, args: Args): string {
   const title = args._.join(' ').trim()
   if (!title || /^<[^>]*>$/.test(title)) throw new Refusal('ds add needs a title: ds add "<title>" [--who A|H] [--state s] [--tail t] [--register]', 2)
@@ -136,7 +139,7 @@ export function cmdAdd(cwd: string, args: Args): string {
   const who = (flag(args, 'who') ?? 'A') as Who
   if (who !== 'A' && who !== 'H') throw new Refusal('who must be A or H', 2)
   const file = args.flags.register ? registerFile(root) : dossierOf(cwd, args).file
-  const draft = checked({ id: 'O0', state, who, title, tail: flag(args, 'tail') ?? '' })
+  const draft = checked({ id: 'O0', state, who, title, tail: deferred(state, flag(args, 'tail') ?? '') })
   const row = { ...draft, id: takeId(root) }
   const before = args.flags.register ? readOr(file, REGISTER_HEAD) : read(file)
   write(file, appendRow(before, formatRow(row)))
@@ -148,7 +151,7 @@ export function setState(root: string, id: string, state: State, tail?: string, 
   if (!STATES.includes(state)) throw new Refusal(`state must be one of ${STATES.join(', ')}`, 2)
   if (who !== undefined && who !== 'A' && who !== 'H') throw new Refusal('who must be A or H', 2)
   const { file, row } = findRow(root, id)
-  const next = checked({ ...row, state, who: (who as Who | undefined) ?? row.who, tail: tail ?? (state === row.state ? row.tail : '') })
+  const next = checked({ ...row, state, who: (who as Who | undefined) ?? row.who, tail: deferred(state, tail ?? (state === row.state ? row.tail : '')) })
   write(file, setRow(read(file), row, formatRow(next)))
   logFor(root, file, `set ${formatRow(next).slice(2)}`)
   return formatRow(next)

@@ -38,6 +38,10 @@ export function today(): string {
   return (process.env.DS_TODAY ?? new Date().toISOString()).slice(0, 10)
 }
 
+export function tomorrow(): string {
+  return new Date(Date.parse(`${today()}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+}
+
 export function now(): string {
   return process.env.DS_NOW ?? new Date().toISOString().slice(0, 16).replace('T', ' ')
 }

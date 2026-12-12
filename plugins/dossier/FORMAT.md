@@ -46,7 +46,7 @@ The ledger lives in the main checkout. A `ds` command run in a linked worktree r
 - `ds next` gives the first ready agent row, and does not wait for an operator row above it. `ds handoff`, `ds status`, `ds triage` and `ds rows` show an operator row only when it is ready; `ds triage` lists the others under `Yours, after other rows`. Put an operator row as late as the first row that needs it allows.
 - An agent row in `wait` whose tail names an operator row still works: `ds set <id> next` releases it when that row is done.
 - A paused row is a `wait` row whose tail starts with `paused`. `ds set` and `ds add` refuse a `now`, `next` or `wait` row whose tail names `paused` anywhere else, and `ds triage` lists one written by hand under `Out of shape`.
-- A `later` tail is one of `until <YYYY-MM-DD>`, `after <dossier-slug>` or `after pr <owner>/<repo>#<n>`.
+- A `later` tail is one of `until <YYYY-MM-DD>`, `after <dossier-slug>` or `after pr <owner>/<repo>#<n>`. `ds add --state later` and `ds set <id> later` with no tail write `until <tomorrow>`, the UTC date after today, so the row comes due the next day; `ds set` on a row that is already `later` keeps its tail.
 - `ds add` gives each row its number from `~/.local/state/ds/next-id`, under a lock, and never at or below the highest O number in the repo's ledger files.
 
 ## DOSSIER.md

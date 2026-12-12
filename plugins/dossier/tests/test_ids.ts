@@ -34,12 +34,24 @@ test('a held lock stops a second taker', () => {
 test('add and set refuse a row out of shape, and set finds rows in the register', () => {
   const cwd = repo()
   assert.match(ds(cwd, 'add', 'Fix', 'T4', 'again', '--register').err, /another ID/)
-  assert.match(ds(cwd, 'add', 'Later', '--state', 'later', '--register').err, /needs a tail/)
   for (const empty of [[], ['<title>']]) assert.match(ds(cwd, 'add', ...empty, '--who', 'H', '--register').err, /needs a title/)
   ds(cwd, 'add', 'Later', '--state', 'later', '--tail', 'until 2027-01-01', '--register')
   assert.equal(ds(cwd, 'set', 'O1', 'drop', 'no longer needed').out, '- O1 drop A Later · no longer needed')
   assert.match(ds(cwd, 'set', 'O9', 'done', 'x').err, /no row O9/)
   assert.match(ds(cwd, 'set', 'O1', 'maybe').err, /state must be one of/)
+})
+
+test('add and set give a later row with no tail until tomorrow', () => {
+  const cwd = repo()
+  assert.equal(ds(cwd, 'add', 'Later', '--state', 'later', '--register').out, '- O1 later A Later · until 2026-11-15')
+  assert.equal(ds(cwd, 'add', 'Dated', '--state', 'later', '--tail', 'until 2027-01-01', '--register').out, '- O2 later A Dated · until 2027-01-01')
+  assert.equal(ds(cwd, 'add', 'Now', '--register').out, '- O3 next A Now')
+  process.env.DS_TODAY = '2026-12-31'
+  assert.equal(ds(cwd, 'set', 'O3', 'later').out, '- O3 later A Now · until 2027-01-01', 'a year end')
+  assert.equal(ds(cwd, 'set', 'O2', 'later').out, '- O2 later A Dated · until 2027-01-01', 'a later row keeps its tail')
+  assert.equal(ds(cwd, 'set', 'O3', 'later', 'after other-wave').out, '- O3 later A Now · after other-wave')
+  assert.equal(ds(cwd, 'set', 'O1', 'next').out, '- O1 next A Later')
+  assert.match(ds(cwd, 'set', 'O1', 'later', 'someday').err, /needs a tail/, 'a tail out of the grammar still refuses')
 })
 
 test('ds new gives the dossier a register line and a row: key with the same number', () => {
