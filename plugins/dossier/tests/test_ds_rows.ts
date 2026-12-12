@@ -133,6 +133,7 @@ test('ds rows: a read or a row edit moves no pin', () => {
     const added = ds(cwd, 'add', 'A row', '--dossier', 'other').out.split(' ')[1] ?? ''
     for (const argv of [
       ['handoff', '--dossier', 'other'],
+      ['turn', '--dossier', 'other'],
       ['lint', '--dossier', 'other'],
       ['path', '--dossier', 'other'],
       ['lanes', '--dossier', 'other'],

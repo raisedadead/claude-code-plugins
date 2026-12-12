@@ -81,6 +81,20 @@ export function cmdHandoff(cwd: string, args: Args): string {
   return out.join('\n')
 }
 
+const CUTS = 'operator: pick the subtraction cuts; '
+
+export function cmdTurn(cwd: string, args: Args): string {
+  const lines = cmdHandoff(cwd, args).split('\n')
+  const tail = (prefix: string) => lines.filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length))
+  if (lines.some((l) => l.startsWith(CUTS))) return [...lines, 'turn: stop', 'decide: the subtraction cuts'].join('\n')
+  const operators = tail('operator: ')
+  const step = [...tail('next: '), ...tail('close: ')].map((s) => s.split(' — ')[0] ?? s)
+  const cards = [...operators.map((o) => `[H] ${o}`), ...tail('held: ').map((h) => h.split('resume: ')[1] ?? h), ...step]
+  const next = tail('next: ')[0]?.split(' — ')[0]
+  const go = next !== undefined && !tail('held: ').length && (!operators.length || (Boolean(args.flags.auto) && next === '/dossier:build'))
+  return [...lines, `turn: ${go ? 'go' : 'stop'}`, ...cards.map((c) => `card: ${c}`)].join('\n')
+}
+
 export function statusOf(root: string, dossier: Dossier, states: ReadonlyMap<string, State>): string {
   const parts = [dossier.slug, header(read(dossier.file)).state ?? '?']
   const hold = holdOf(root, dossier)

@@ -138,6 +138,29 @@ function threeCommits(cwd: string): void {
     assert.equal(ds(cwd, ...step).code, 0, step.join(' '))
 }
 
+test('turn: go when the step may start, else stop with the card steps', () => {
+  const cwd = repo()
+  checkedPlan(cwd)
+  const cards = 'card: [H] O3 Approve the PR\ncard: /dossier:build'
+  assert.equal(ds(cwd, 'turn').out, `operator: O3 Approve the PR\nnext: /dossier:build\nturn: stop\n${cards}`)
+  assert.equal(
+    ds(cwd, 'turn', '--auto').out,
+    `operator: O3 Approve the PR\nnext: /dossier:build\nturn: go\n${cards}`,
+    'an --auto build starts beside an operator row',
+  )
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.equal(ds(cwd, 'turn').out, 'next: /dossier:build\nturn: go\ncard: /dossier:build')
+  ds(cwd, 'set', 'O100', 'wait', 'paused: after the release', '--who', 'H')
+  assert.match(ds(cwd, 'turn', '--auto').out, /^held: .*\nturn: stop\ncard: ds set O100 next --who A$/)
+  ds(cwd, 'set', 'O100', 'next', '--who', 'A')
+  ds(cwd, 'set', 'O1', 'wait', 'after O2')
+  ds(cwd, 'set', 'O2', 'wait', 'after O1')
+  assert.match(ds(cwd, 'turn').out, /^blocked: O1 [^\n]*\nblocked: O2 [^\n]*\nturn: stop$/, 'blocked rows get no card')
+  const big = repo()
+  threeCommits(big)
+  assert.equal(ds(big, 'turn').out, 'operator: pick the subtraction cuts; then ds log "subtract: ..."\nturn: stop\ndecide: the subtraction cuts')
+})
+
 test('handoff asks for the subtraction cuts only on a plan of three or more commits', () => {
   const cwd = repo()
   checkedPlan(cwd)
@@ -188,9 +211,11 @@ test('a built branch walks review, shape, push, CI and close', () => {
   gh(['[{"databaseId":1,"name":"ci","status":"completed","conclusion":"failure","url":"https://x/1"}]'])
   assert.equal(ds(cwd, 'ci').code, 1)
   assert.match(ds(cwd, 'handoff').out, /\nci: https:\/\/x\/1$/)
+  assert.match(ds(cwd, 'turn').out, /\nci: https:\/\/x\/1\nturn: stop\ncard: \[H\] O3 Approve the PR$/, 'a failed CI run gets no card')
   gh(['[{"databaseId":2,"name":"ci","status":"completed","conclusion":"success","url":"https://x/2"}]'])
   assert.equal(ds(cwd, 'ci').out, `CI: OK, 1 runs for ${sha.slice(0, 7)}`)
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nclose: /dossier:close "<one line>"')
+  assert.match(ds(cwd, 'turn').out, /\nturn: stop\ncard: \[H\] O3 Approve the PR\ncard: \/dossier:close "<one line>"$/)
   sh(cwd, `git update-ref -d refs/remotes/origin/demo`)
   assert.match(ds(cwd, 'handoff').out, /close: /, 'a pruned remote branch after the merge still reads as shipped')
   ds(cwd, 'add', 'Sign the release', '--who', 'H')
@@ -349,6 +374,7 @@ test('ds ci reports no run, a missing push, a gh failure and a run past the limi
   assert.equal(slow.code, 3)
   assert.match(slow.err, /still running.*\nci https:\/\/x\/3$/)
   assert.match(ds(cwd, 'handoff').out, /\nnext: ds ci — started 2026-11-14 09:15 UTC; run it again if it stopped$/)
+  assert.match(ds(cwd, 'turn').out, /\nturn: stop\ncard: \[H\] O3 Approve the PR\ncard: ds ci$/, 'TURN.md adds the URL of the exit 3')
   process.env.DS_CI_LIMIT = 'soon'
   gh(['[]'])
   assert.match(ds(cwd, 'ci').out, /^CI: NONE/, 'a bad number falls back to the default, not a loop')

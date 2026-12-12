@@ -115,7 +115,7 @@ The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`
 - `slug`, and `state`, the stage.
 - `rows`: the rows that are not `drop`. `done`: those in `done`.
 - `next`: the first ready agent row, as `<id> <title>`, as `ds triage` gives it; absent when none is ready or the dossier is held.
-- `pinned`: the dossier is the one that the `--session` session works on. A session has at most one pin. The plan, build and ship commands move it to their dossier: `new`, `check`, `pack plan`, `record plan`, `amend`, `anchors`, `next`, `mission`, `verify`, `done`, `integrate`, `pack review` and `record review` when they pick a dossier, `shape` and `ci`, also when the command refuses after it picks the dossier. Reads (`handoff`, `lint`, `lanes`, `path`, `status`, `rows`, `ship-args`, `program status`), row edits (`add`, `set`, `log`) and `close` do not move it. The pin ends when its dossier closes. Each pin writes the real path of the dossier folder as the first line of `~/.local/state/ds/sessions/<session id>`, and appends the session id to the dossier's `.sessions` file once. A first line that is not the folder of a live dossier pins nothing. With no `--session`, no dossier is pinned.
+- `pinned`: the dossier is the one that the `--session` session works on. A session has at most one pin. The plan, build and ship commands move it to their dossier: `new`, `check`, `pack plan`, `record plan`, `amend`, `anchors`, `next`, `mission`, `verify`, `done`, `integrate`, `pack review` and `record review` when they pick a dossier, `shape` and `ci`, also when the command refuses after it picks the dossier. Reads (`handoff`, `turn`, `lint`, `lanes`, `path`, `status`, `rows`, `ship-args`, `program status`), row edits (`add`, `set`, `log`) and `close` do not move it. The pin ends when its dossier closes. Each pin writes the real path of the dossier folder as the first line of `~/.local/state/ds/sessions/<session id>`, and appends the session id to the dossier's `.sessions` file once. A first line that is not the folder of a live dossier pins nothing. With no `--session`, no dossier is pinned.
 - `needs`: the IDs of the rows that wait on the operator, by the rule of `ds status`. A held dossier has none.
 - `hold`: `{ id, state, tail, after }` of the dossier's own line, only when the dossier is held. `after` is true when the line waits on rows that are not done.
 - `items`: the rows that are not `done` or `drop`, in plan order, each `{ id, state, who, title, tail }`, with `note`, the text under its `### O<N>`, when it has one.
@@ -123,6 +123,16 @@ The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`
 - `repo`: only on the pinned dossier when it is in another repo, or when `ds rows` runs outside a repo; it is that dossier's ledger root. A root that is gone or cannot be read, or a dossier that closed, is left out.
 
 `ds rows` writes nothing and pins nothing (`tests/test_ds_rows.ts`).
+
+## ds turn
+
+`ds turn [--auto]` ends each dossier turn (`TURN.md`). It prints the `ds handoff` lines, then one verdict line and the card steps:
+
+- `turn: go` when the handoff has a `next:` line, no `held:` line, and no `operator:` line, unless `--auto` is given and the step is `/dossier:build`. Else `turn: stop`.
+- One `card: <step>` line per Do card step, on go too: each `operator:` line as `[H] <id> <title>` with its reason, a held dossier's resume command, then the step of the `next:` or `close:` line, its text before ` — `.
+- At the subtraction cuts: `turn: stop` and `decide: the subtraction cuts`, with no card. A `blocked:` or `ci:` line adds no card step.
+
+`ds turn` writes nothing and pins nothing.
 
 ## Verdicts
 

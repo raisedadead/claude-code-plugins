@@ -1,6 +1,6 @@
 import { Refusal } from '../engine/sh.ts'
 import { cmdAnchors, cmdDone, cmdIntegrate, cmdLanes, cmdMission, cmdNext, cmdVerify } from './build.ts'
-import { cmdCi, cmdHandoff, cmdRows, cmdStatus } from './handoff.ts'
+import { cmdCi, cmdHandoff, cmdRows, cmdStatus, cmdTurn } from './handoff.ts'
 import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
 import { cmdProgramAdd, cmdProgramNew, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
@@ -41,6 +41,10 @@ export const COMMANDS: Record<string, Command> = {
   'ship-args': { run: cmdShipArgs, usage: 'ship-args  the worktree path, branch, base and PR title as JSON' },
   close: { run: cmdClose, usage: 'close "<one line>"  close the dossier and move it to _archive' },
   handoff: { run: cmdHandoff, usage: 'handoff  the next step for this dossier, one line per step' },
+  turn: {
+    run: cmdTurn,
+    usage: 'turn [--auto]  the handoff lines, then turn: go or turn: stop, then one card: line per Do card step; writes nothing',
+  },
   status: {
     run: cmdStatus,
     usage:
