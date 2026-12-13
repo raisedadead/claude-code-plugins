@@ -153,6 +153,19 @@ test('ds rows: a read or a row edit moves no pin', () => {
   assert.equal(existsSync(join(state, 'sessions', 's-two')), false, 'ds rows writes no pin')
 })
 
+test('ds rows: done --cite on main pins no dossier', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const register = join(sh(cwd, 'git rev-parse --show-toplevel'), '.scratchpad/OPEN-WORK.md')
+  file(register, '# Open work\n\n## Rows\n\n- O1054 next H Decide\n')
+  const state = process.env.DS_STATE_DIR ?? ''
+  as('s-one', () => assert.equal(ds(cwd, 'done', 'O1054', '--cite', 'decided').code, 0))
+  assert.match(file(register), /^- O1054 done H Decide · decided$/m)
+  assert.equal(existsSync(join(state, 'sessions', 's-one')), false)
+  assert.equal(existsSync(join(dirname(path), '.sessions')), false)
+  assert.deepEqual(pins(cwd, 's-one'), [])
+})
+
 test('ds rows: a sessions file of ledger roots pins nothing', () => {
   const other = repo()
   planned(other)

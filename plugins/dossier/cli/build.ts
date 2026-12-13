@@ -163,10 +163,10 @@ export function cmdVerify(cwd: string, args: Args): string {
 }
 
 export function cmdDone(cwd: string, args: Args): string {
-  const dossier = workOn(cwd, args)
   const id = args._[0] ?? ''
   const cite = typeof args.flags.cite === 'string' ? args.flags.cite : undefined
   if (cite) return setState(ledgerRoot(cwd), id, 'done', cite)
+  const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const last = [...worklog(dossier)].reverse().find((line) => line.includes(` verify ${id} `))
   if (!last?.includes(' PASS ')) throw new Refusal(`run ds verify ${id} first, or give --cite "<decision>" for a row with no code`)
