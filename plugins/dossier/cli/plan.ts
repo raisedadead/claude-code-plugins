@@ -5,6 +5,7 @@ import { appendRow, type Check, checks, commits, header, lint, planHash, rows, s
 import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
+  carryPin,
   type Dossier,
   dossierHome,
   holdOf,
@@ -417,6 +418,14 @@ export function cmdTriage(cwd: string, args: Args): string {
   if (args.flags.json) return JSON.stringify(view)
   writeLaterView(root)
   return args.flags.start ? renderStart(view) : render(view)
+}
+
+export function cmdPin(_cwd: string, args: Args): string {
+  const from = args.flags.from
+  const to = args.flags.session
+  if (typeof from !== 'string' || typeof to !== 'string') throw new Refusal('usage: ds pin --from <session> --session <session>', 2)
+  const dir = carryPin(from, to)
+  return dir ? `pin: ${to} -> ${basename(dir)}` : `pin: ${from} has no live pin`
 }
 
 export function cmdPath(cwd: string, args: Args): string {

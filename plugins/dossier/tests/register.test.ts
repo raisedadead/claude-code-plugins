@@ -39,6 +39,23 @@ describe('dossier session start', () => {
     for (let i = 0; i < 3; i += 1) expect((await $.classic.SessionStart({ cwd: '/w', source: 'startup' })).additionalContext).toBeUndefined()
   })
 
+  test('a /clear gives the new session the dossier pin of the old one, before the triage', async ($, on) => {
+    const argvs: string[][] = []
+    on('process.run', async (_, e) => (argvs.push([...e.argv]), ran('')))
+    on('classic.SessionStart', async () => ({}))
+    on('classic.SessionEnd', async () => ({}))
+    await $.classic.SessionEnd({ session_id: 's-old', cwd: '/w', reason: 'clear' } as never)
+    await $.classic.SessionStart({ session_id: 's-new', cwd: '/w', source: 'clear' } as never)
+    expect(argvs.map((argv) => argv.slice(2))).toEqual([
+      ['pin', '--from', 's-old', '--session', 's-new'],
+      ['triage', '--start'],
+    ])
+    await $.classic.SessionStart({ session_id: 's-next', cwd: '/w', source: 'clear' } as never)
+    await $.classic.SessionEnd({ session_id: 's-next', cwd: '/w', reason: 'logout' } as never)
+    await $.classic.SessionStart({ session_id: 's-last', cwd: '/w', source: 'startup' } as never)
+    expect(argvs.slice(2).map((argv) => argv[2])).toEqual(['triage', 'triage'])
+  })
+
   test('context from beneath is kept', async ($, on) => {
     on('process.run', async () => ran('Out of shape:\n- line 4 - bad row'))
     on('classic.SessionStart', async () => ({ additionalContext: ['rig'] }))

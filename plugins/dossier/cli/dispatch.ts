@@ -1,7 +1,7 @@
 import { Refusal } from '../engine/sh.ts'
 import { cmdAnchors, cmdDone, cmdIntegrate, cmdLanes, cmdMission, cmdNext, cmdVerify } from './build.ts'
 import { cmdCi, cmdHandoff, cmdRows, cmdStatus, cmdTurn } from './handoff.ts'
-import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
+import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdPin, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
 import { cmdProgramAdd, cmdProgramNew, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
 
@@ -57,6 +57,7 @@ export const COMMANDS: Record<string, Command> = {
   },
   ci: { run: cmdCi, usage: 'ci  wait for the CI runs of the branch tip, pushed on the branch or on the base (exit 1: a run failed)' },
   path: { run: cmdPath, usage: 'path  the live dossier folder' },
+  pin: { run: cmdPin, usage: 'pin --from <session> --session <session>  give the new session the dossier pin of the old one, after a /clear' },
   'program new': { run: cmdProgramNew, usage: 'program new <slug> "<title>"  the program page, .scratchpad/dossier/_programs/<slug>/PROGRAM.md' },
   'program add': {
     run: cmdProgramAdd,
@@ -70,7 +71,23 @@ export const COMMANDS: Record<string, Command> = {
   },
 }
 
-const VALUE_FLAGS = new Set(['dossier', 'who', 'state', 'tail', 'branch', 'base', 'cite', 'agent', 'session', 'adopt', 'after', 'lane', 'brief', 'line'])
+const VALUE_FLAGS = new Set([
+  'dossier',
+  'who',
+  'state',
+  'tail',
+  'branch',
+  'base',
+  'cite',
+  'agent',
+  'session',
+  'from',
+  'adopt',
+  'after',
+  'lane',
+  'brief',
+  'line',
+])
 
 export function parse(argv: string[]): Args {
   const args: Args = { _: [], flags: {} }

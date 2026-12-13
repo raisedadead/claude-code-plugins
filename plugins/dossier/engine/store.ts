@@ -115,6 +115,21 @@ export function pinSession(dossier: Dossier): void {
   if (!sessionsOf(dossier).includes(id)) appendFileSync(sessionsFile(dossier), `${id}\n`)
 }
 
+export function carryPin(from: string, to: string): string | undefined {
+  for (const id of [from, to]) if (!SESSION_ID.test(id)) throw new Refusal(`not a session id: ${id}`, 2)
+  const dir = pinOf(from)
+  if (!dir || !existsSync(join(dir, 'DOSSIER.md'))) return undefined
+  write(pinFile(to), dir)
+  const dossier = asDossier(dir)
+  if (!sessionsOf(dossier).includes(to)) appendFileSync(sessionsFile(dossier), `${to}\n`)
+  return dir
+}
+
+function pinnedDossier(live: Dossier[]): Dossier | undefined {
+  const dir = pinOf(process.env.CLAUDE_CODE_SESSION_ID ?? '')
+  return dir ? live.find((d) => realpathSync(d.dir) === dir) : undefined
+}
+
 function asDossier(dir: string): Dossier {
   const name = basename(dir)
   return { dir, name, slug: name.replace(DATE, ''), file: join(dir, 'DOSSIER.md') }
@@ -167,6 +182,8 @@ export function resolveDossier(cwd: string, wanted?: string): Dossier {
     return own && (branch === own || branch.startsWith(`${own}-lane-`))
   })
   if (byBranch.length === 1 && byBranch[0]) return byBranch[0]
+  const pinned = pinnedDossier(live)
+  if (pinned) return pinned
   if (live.length === 1 && live[0]) return live[0]
   if (!live.length) throw new Refusal('no live dossier; start one with ds new <slug>')
   throw new Refusal(`more than one live dossier; name one with --dossier: ${live.map((d) => d.slug).join(', ')}`)

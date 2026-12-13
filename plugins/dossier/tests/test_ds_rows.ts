@@ -123,6 +123,30 @@ test('ds rows: each plan, build or ship command moves the pin, also when it refu
   }
 })
 
+test('ds pin --from carries the pin of the session before a /clear to the new session', () => {
+  const cwd = repo()
+  planned(cwd)
+  ds(cwd, 'new', 'other')
+  as('s-old', () => ds(cwd, 'next', '--dossier', 'other'))
+  assert.equal(ds(cwd, 'pin', '--from', 's-old', '--session', 's-new').code, 0)
+  assert.deepEqual(pins(cwd, 's-new'), [['other', undefined]])
+  assert.equal(ds(cwd, 'pin', '--from', 's-none', '--session', 's-empty').code, 0)
+  assert.deepEqual(pins(cwd, 's-empty'), [])
+  assert.equal(ds(cwd, 'pin', '--from', '../x', '--session', 's-bad').code, 2)
+})
+
+test('ds: with two live dossiers, a pinned session needs no --dossier', () => {
+  const cwd = repo()
+  planned(cwd)
+  const other = ds(cwd, 'new', 'other').out
+  as('s-one', () => {
+    ds(cwd, 'next', '--dossier', 'other')
+    assert.equal(ds(cwd, 'log', 'a pinned note').code, 0)
+  })
+  assert.match(file(join(dirname(other), 'worklog.md')), /a pinned note/)
+  assert.equal(ds(cwd, 'log', 'no pin').code, 1, 'a session with no pin still names one')
+})
+
 test('ds rows: a read or a row edit moves no pin', () => {
   const cwd = repo()
   const state = process.env.DS_STATE_DIR ?? ''
