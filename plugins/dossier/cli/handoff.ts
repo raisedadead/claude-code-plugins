@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
 import { commitsIn, fixupTarget, landedOn, REVIEWER, reviewedBy, reviews, sameBranch } from '../engine/branch.ts'
 import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '../engine/plan.ts'
-import { isOpen, ready, type State, waitsOnOperator } from '../engine/rows.ts'
-import { firstReady, rowStates } from '../engine/triage.ts'
+import { ready, type State, waitsOnOperator } from '../engine/rows.ts'
+import { firstReady, queueOf, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
 import { currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, pinOf, read, workTree, worklog } from '../engine/store.ts'
 import { type Args, checkedText, dossierOf, flag, lastPlanCheck, rowsOf, scopeMoved, workOn } from './plan.ts'
@@ -41,8 +41,8 @@ function ciLine(dossier: Dossier, sha: string): string | undefined {
 function shipStep(cwd: string, dossier: Dossier, head: Record<string, string>, open: boolean): string | undefined {
   const branch = head.branch ?? ''
   const base = head.base ?? 'main'
-  const tip = revOf(cwd, `refs/heads/${branch}`)
-  if (!tip) return `next: /dossier:build — no branch ${branch} yet`
+  const tip = revOf(cwd, `refs/heads/${branch}`) ?? revOf(cwd, `refs/remotes/${remoteOf(cwd, branch)}/${branch}`)
+  if (!tip) return open ? undefined : 'close: /dossier:close "<one line>"'
   const tree = git(cwd, 'rev-parse', `${tip}^{tree}`)
   const passed = reviews(cwd).some((r) => sameBranch(r.branch, branch) && r.tree === tree && r.verdict === 'PASS' && reviewedBy(r, REVIEWER))
   if (!passed) return 'next: /dossier:ship — review the branch'
@@ -71,11 +71,10 @@ export function cmdHandoff(cwd: string, args: Args): string {
     return 'operator: pick the subtraction cuts; then ds log "subtract: ..."'
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))
-  const waiting = all.filter((r) => waitsOnOperator(r, states))
+  const { next, waiting, blocked } = queueOf(all, states)
   const out = waiting.map((r) => `operator: ${r.id} ${r.title}${r.state === 'wait' && r.tail ? ` · ${r.tail}` : ''}`)
   const open = (r: (typeof all)[number]) => r.state === 'now' || r.state === 'next'
-  const blocked = all.filter((r) => isOpen(r) && !ready(r, states))
-  const step = firstReady(all, states) ? 'next: /dossier:build' : blocked.length ? undefined : shipStep(workTree(cwd), dossier, head, all.some(open))
+  const step = next ? 'next: /dossier:build' : blocked.length ? undefined : shipStep(workTree(cwd), dossier, head, all.some(open))
   if (step) out.push(step)
   if (!out.length) out.push(...blocked.map((r) => `blocked: ${r.id} ${r.title} · ${r.tail}`))
   return out.join('\n')

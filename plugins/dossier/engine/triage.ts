@@ -38,6 +38,17 @@ export function firstReady(rows: Row[], states: ReadonlyMap<string, State>): Row
   return pick('now') ?? pick('next')
 }
 
+export type Queue = { next?: Row; waiting: Row[]; blocked: Row[] }
+
+export function queueOf(rows: Row[], states: ReadonlyMap<string, State>): Queue {
+  const next = firstReady(rows, states)
+  return {
+    ...(next ? { next } : {}),
+    waiting: rows.filter((r) => waitsOnOperator(r, states)),
+    blocked: rows.filter((r) => isOpen(r) && !ready(r, states)),
+  }
+}
+
 function daysBetween(a: string, b: string): number {
   return (Date.parse(b) - Date.parse(a)) / 86_400_000
 }

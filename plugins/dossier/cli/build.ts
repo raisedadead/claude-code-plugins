@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { changedPaths, clean, commitsIn, conflicted, fixupTarget, globMatch, mergeBase, onRemote, overlaps, worktreeOf } from '../engine/branch.ts'
 import { checks, type Commit as Planned, commits, edges, header, lint, noteOf, planHash, planReady, section, setHeader } from '../engine/plan.ts'
-import { formatRow, isOpen, ready, waitsOnOperator } from '../engine/rows.ts'
-import { firstReady, rowStates } from '../engine/triage.ts'
+import { formatRow } from '../engine/rows.ts'
+import { queueOf, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal } from '../engine/sh.ts'
 import { currentBranch, type Dossier, ledgerRoot, log, read, workTree, worklog, write } from '../engine/store.ts'
 import { type Args, dossierOf, guard, rowsOf, runChecks, setState, startLine, workOn } from './plan.ts'
@@ -75,10 +75,8 @@ export function cmdNext(cwd: string, args: Args): string {
   mustBeReady(dossier)
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))
-  const next = firstReady(all, states)
+  const { next, waiting, blocked } = queueOf(all, states)
   if (next) return formatRow(next)
-  const waiting = all.filter((r) => waitsOnOperator(r, states))
-  const blocked = all.filter((r) => isOpen(r) && !ready(r, states))
   const lists = [
     waiting.length ? `waits on the operator:\n${waiting.map(formatRow).join('\n')}` : '',
     blocked.length ? `waits on other rows:\n${blocked.map(formatRow).join('\n')}` : '',

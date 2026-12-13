@@ -243,6 +243,94 @@ test('a branch that lands on the base by fast-forward goes to CI and close with 
   assert.match(ds(cwd, 'handoff').out, /close: \/dossier:close/)
 })
 
+test('after a land that deleted the branch, handoff and turn agree with ds next', () => {
+  const cwd = repo()
+  const path = built(cwd)
+  review(cwd, path, 'PASS')
+  ds(cwd, 'shape')
+  const sha = pushed(cwd)
+  gh(['[{"databaseId":2,"name":"ci","status":"completed","conclusion":"success","url":"https://x/2"}]'])
+  assert.equal(ds(cwd, 'ci').out, `CI: OK, 1 runs for ${sha.slice(0, 7)}`)
+  sh(cwd, 'git switch -q main && git merge -q --ff-only demo && git push -q origin main && git push -q origin --delete demo && git branch -d demo')
+  assert.equal(ds(cwd, 'next').code, 3)
+  assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nclose: /dossier:close "<one line>"')
+  assert.match(ds(cwd, 'turn').out, /\nturn: stop\ncard: \[H\] O3 Approve the PR\ncard: \/dossier:close "<one line>"$/)
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.equal(ds(cwd, 'next').code, 4)
+  assert.equal(ds(cwd, 'handoff').out, 'close: /dossier:close "<one line>"')
+})
+
+test('after a squash merge that deleted the branch, handoff and turn give the close step, not build', () => {
+  const cwd = repo()
+  const path = built(cwd)
+  review(cwd, path, 'PASS')
+  ds(cwd, 'shape')
+  const sha = pushed(cwd)
+  gh(['[{"databaseId":2,"name":"ci","status":"completed","conclusion":"success","url":"https://x/2"}]'])
+  assert.equal(ds(cwd, 'ci').out, `CI: OK, 1 runs for ${sha.slice(0, 7)}`)
+  sh(
+    cwd,
+    'git switch -q main && git merge -q --squash demo && git commit -qm "feat: demo" && git push -q origin main && git push -q origin --delete demo && git branch -D demo',
+  )
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.equal(ds(cwd, 'next').code, 4)
+  assert.equal(ds(cwd, 'handoff').out, 'close: /dossier:close "<one line>"')
+  assert.equal(ds(cwd, 'turn').out, 'close: /dossier:close "<one line>"\nturn: stop\ncard: /dossier:close "<one line>"')
+})
+
+test('a deleted branch with an open operator row gives no close step', () => {
+  const cwd = repo()
+  const path = built(cwd)
+  review(cwd, path, 'PASS')
+  ds(cwd, 'shape')
+  pushed(cwd)
+  sh(cwd, 'git switch -q main && git push -q origin --delete demo && git branch -D demo')
+  file(path, file(path).replace('- O3 wait H Approve the PR', '- O3 next H Approve the PR'))
+  assert.doesNotMatch(ds(cwd, 'handoff').out, /close:/)
+})
+
+test('a branch deleted locally but pushed and unlanded gives no close step', () => {
+  const cwd = repo()
+  const path = built(cwd)
+  review(cwd, path, 'PASS')
+  ds(cwd, 'shape')
+  pushed(cwd)
+  sh(cwd, 'git switch -q main && git branch -D demo')
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.equal(ds(cwd, 'handoff').out, 'next: ds ci')
+})
+
+test('a deleted branch with a ci line off the base gives no build step and no stale ci line', () => {
+  const cwd = repo()
+  const path = built(cwd)
+  review(cwd, path, 'PASS')
+  ds(cwd, 'shape')
+  const sha = pushed(cwd)
+  gh(['[{"databaseId":1,"name":"ci","status":"completed","conclusion":"failure","url":"https://x/1"}]'])
+  assert.equal(ds(cwd, 'ci').code, 1)
+  sh(cwd, 'git switch -q main && git push -q origin --delete demo && git branch -D demo')
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.equal(ds(cwd, 'handoff').out, 'close: /dossier:close "<one line>"', sha)
+})
+
+test('two ci lines, only the older SHA on the base, give no build step and no stale ci line', () => {
+  const cwd = repo()
+  const path = built(cwd)
+  review(cwd, path, 'PASS')
+  ds(cwd, 'shape')
+  const old = pushed(cwd)
+  gh(['[{"databaseId":1,"name":"ci","status":"completed","conclusion":"failure","url":"https://x/1"}]'])
+  assert.equal(ds(cwd, 'ci').code, 1)
+  sh(cwd, 'git switch -q main && git merge -q --ff-only demo && git push -q origin main && git switch -q demo')
+  sh(cwd, 'echo y > src/b.ts && git commit -qam "fix(b): one more" && git push -q origin demo')
+  gh(['[{"databaseId":2,"name":"ci","status":"completed","conclusion":"success","url":"https://x/2"}]'])
+  assert.equal(ds(cwd, 'ci').code, 0)
+  sh(cwd, 'git switch -q main && git push -q origin --delete demo && git branch -D demo')
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  const out = ds(cwd, 'handoff').out
+  assert.equal(out, 'close: /dossier:close "<one line>"', old)
+})
+
 test('a branch that the ship tool renamed is followed: the header takes the public name', () => {
   const cwd = repo()
   const path = planned(cwd)
