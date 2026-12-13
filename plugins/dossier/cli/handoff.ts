@@ -38,10 +38,20 @@ function ciLine(dossier: Dossier, sha: string): string | undefined {
     .pop()
 }
 
+function tipOf(cwd: string, branch: string): string | undefined {
+  return revOf(cwd, `refs/heads/${branch}`) ?? revOf(cwd, `refs/remotes/${remoteOf(cwd, branch)}/${branch}`)
+}
+
+function landed(cwd: string, head: Record<string, string>): boolean {
+  const branch = head.branch ?? ''
+  const tip = tipOf(cwd, branch)
+  return !tip || landedOn(cwd, tip, `refs/remotes/${remoteOf(cwd, branch)}/${head.base ?? 'main'}`)
+}
+
 function shipStep(cwd: string, dossier: Dossier, head: Record<string, string>, open: boolean): string | undefined {
   const branch = head.branch ?? ''
   const base = head.base ?? 'main'
-  const tip = revOf(cwd, `refs/heads/${branch}`) ?? revOf(cwd, `refs/remotes/${remoteOf(cwd, branch)}/${branch}`)
+  const tip = tipOf(cwd, branch)
   if (!tip) return open ? undefined : 'close: /dossier:close "<one line>"'
   const tree = git(cwd, 'rev-parse', `${tip}^{tree}`)
   const passed = reviews(cwd).some((r) => sameBranch(r.branch, branch) && r.tree === tree && r.verdict === 'PASS' && reviewedBy(r, REVIEWER))
@@ -90,7 +100,8 @@ export function cmdTurn(cwd: string, args: Args): string {
   const step = [...tail('next: '), ...tail('close: ')].map((s) => s.split(' — ')[0] ?? s)
   const cards = [...operators.map((o) => `[H] ${o}`), ...tail('held: ').map((h) => h.split('resume: ')[1] ?? h), ...step]
   const next = tail('next: ')[0]?.split(' — ')[0]
-  const go = next !== undefined && !tail('held: ').length && (!operators.length || (Boolean(args.flags.auto) && next === '/dossier:build'))
+  const closing = next === undefined && tail('close: ').length > 0 && !operators.length && landed(workTree(cwd), header(read(dossierOf(cwd, args).file)))
+  const go = !tail('held: ').length && (closing || (next !== undefined && (!operators.length || (Boolean(args.flags.auto) && next === '/dossier:build'))))
   return [...lines, `turn: ${go ? 'go' : 'stop'}`, ...cards.map((c) => `card: ${c}`)].join('\n')
 }
 

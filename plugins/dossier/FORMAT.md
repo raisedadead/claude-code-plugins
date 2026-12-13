@@ -128,7 +128,7 @@ The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`
 
 `ds turn [--auto]` ends each dossier turn (`TURN.md`). It prints the `ds handoff` lines, then one verdict line and the card steps:
 
-- `turn: go` when the handoff has a `next:` line, no `held:` line, and no `operator:` line, unless `--auto` is given and the step is `/dossier:build`. Else `turn: stop`.
+- `turn: go` when the handoff has a `next:` line, no `held:` line, and no `operator:` line, unless `--auto` is given and the step is `/dossier:build`. Also `turn: go` when it has a `close:` line, no `next:` line, no `held:` line and no `operator:` line, and the branch is gone or its tip is on `<remote>/<base>`: the session runs `/dossier:close` itself. A pushed branch that has not landed gets `turn: stop`. Else `turn: stop`.
 - One `card: <step>` line per Do card step, on go too: each `operator:` line as `[H] <id> <title>` with its reason, a held dossier's resume command, then the step of the `next:` or `close:` line, its text before ` — `.
 - At the subtraction cuts: `turn: stop` and `decide: the subtraction cuts`, with no card. A `blocked:` or `ci:` line adds no card step.
 

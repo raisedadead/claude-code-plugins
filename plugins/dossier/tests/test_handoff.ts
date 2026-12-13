@@ -216,6 +216,9 @@ test('a built branch walks review, shape, push, CI and close', () => {
   assert.equal(ds(cwd, 'ci').out, `CI: OK, 1 runs for ${sha.slice(0, 7)}`)
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nclose: /dossier:close "<one line>"')
   assert.match(ds(cwd, 'turn').out, /\nturn: stop\ncard: \[H\] O3 Approve the PR\ncard: \/dossier:close "<one line>"$/)
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.match(ds(cwd, 'turn').out, /\nturn: stop\ncard: \/dossier:close "<one line>"$/, 'a pushed branch that has not landed is closed by the operator')
+  ds(cwd, 'set', 'O3', 'wait', '--who', 'H')
   sh(cwd, `git update-ref -d refs/remotes/origin/demo`)
   assert.match(ds(cwd, 'handoff').out, /close: /, 'a pruned remote branch after the merge still reads as shipped')
   ds(cwd, 'add', 'Sign the release', '--who', 'H')
@@ -241,6 +244,8 @@ test('a branch that lands on the base by fast-forward goes to CI and close with 
   assert.equal(ds(cwd, 'ci').out, `CI: OK, 1 runs for ${sha.slice(0, 7)}`)
   assert.match(file(join(dir, 'calls')), new RegExp(`--commit ${sha} `))
   assert.match(ds(cwd, 'handoff').out, /close: \/dossier:close/)
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  assert.match(ds(cwd, 'turn').out, /\nturn: go\ncard: \/dossier:close "<one line>"$/, 'a branch whose tip is on the base is closed by the session')
 })
 
 test('after a land that deleted the branch, handoff and turn agree with ds next', () => {
@@ -275,7 +280,7 @@ test('after a squash merge that deleted the branch, handoff and turn give the cl
   ds(cwd, 'set', 'O3', 'done', 'approved')
   assert.equal(ds(cwd, 'next').code, 4)
   assert.equal(ds(cwd, 'handoff').out, 'close: /dossier:close "<one line>"')
-  assert.equal(ds(cwd, 'turn').out, 'close: /dossier:close "<one line>"\nturn: stop\ncard: /dossier:close "<one line>"')
+  assert.equal(ds(cwd, 'turn').out, 'close: /dossier:close "<one line>"\nturn: go\ncard: /dossier:close "<one line>"', 'the session closes on its own')
 })
 
 test('a deleted branch with an open operator row gives no close step', () => {
