@@ -4,7 +4,7 @@ The recipient holds knowledge the user lacks; the questionnaire draws it out. As
 
 1. **Who receives it?** Their role, their expertise and their relationship to the user. This sets the tone and how much context the document carries.
 1. **What must come back?** The decisions or facts the user cannot settle alone. Done when each one is a concrete item.
-1. **Write it** to `questionnaire-<slug>.md` in the current directory, using the structure below, and give the user the path. Done when each item from step 2 has a question.
+1. **Write it** to the path the calling skill names, such as `/dossier:plan`'s `questionnaire-<n>.md` in the dossier folder; with none named, to `questionnaire-<slug>.md` in the current directory. Use the structure below, and give the user the path. Done when each item from step 2 has a question.
 
 ## Document structure
 

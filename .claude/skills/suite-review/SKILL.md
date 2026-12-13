@@ -27,12 +27,12 @@ claude --version
 
 `verdict-log` takes no window, so its counts cover all time; say so in the report.
 
-Gate findings raised come from the ledger status lines dated on or after `<since>`. They count what the doubter and the reviewers raised and a build judged actionable, not what it folded in:
+Gate verdicts come from the `record` lines of each dossier worklog dated on or after `<since>`. They count each plan check and each review, and whether it asked for changes:
 
 ```bash
-find ~/DEV ~/.dotfiles -maxdepth 8 -path '*/.scratchpad/dossier/*' -name DOSSIER.md \
-  | xargs grep -hoE '^[0-9-]{10} [0-9:]+ ds:build T[0-9]+ (doubt=FAILURES:[0-9]+-actionable|review=(PASS|CHANGES):[0-9]+-[a-z]+)' \
-  | awk -v s=<since> '$1 >= s'
+find ~/DEV ~/.dotfiles -maxdepth 8 -path '*/.scratchpad/dossier/*' -name worklog.md \
+  | xargs grep -hoE '^- [0-9-]{10} [0-9:]+ record (plan|review) (PASS|CHANGES)' \
+  | awk -v s=<since> '$2 >= s'
 ```
 
 Read the entries since `<since>` in `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md`. Note each new capability that could replace a skill or a gate, and each deprecation that touches one.
@@ -78,7 +78,7 @@ Give each plugin skill the first bucket that fits:
 | missed by model | not-used sessions read, and any outcome worse | rewrite the description; add a should / should-not eval case |
 | not needed | more opportunity sessions skipped the skill than used it, and every outcome read is as good | cut the `SKILL.md` once the operator confirms; a script another skill or `bin/` calls stays |
 | used | Skill calls or typed commands in the window | none |
-| used via script | its script ran (`script` column); `ds:build` calls some scripts directly, so this shows the script is used, not that the skill is read | none |
+| used via script | its script ran (`script` column); `tdd-cycle` calls `flake-runner`, so this shows the script is used, not that the skill is read | none |
 | human missed | the operator did the step by hand where the skill fits | add a hand-off line where the need shows |
 | unclassified | no detector, or a detector too loose to read | none; name a better detector |
 
@@ -88,10 +88,10 @@ First commit date: `git log --diff-filter=A --format=%as -- plugins/<plugin>/ski
 
 Write one §O row in `RESEARCH.md` for this review: the stride names the actions, `started` is today, `prediction` lists what the next census will show for each action, and `check-by` is the next review date. Keep §O at 7 rows or fewer: drop or merge a row, with its reason, before you add one past the cap.
 
-Add the `suite-review/T1` line to `.scratchpad/dossier/LATER.md`, or replace it when it is there, due a month on. Leave every other line as it is:
+Defer the suite-review row of `.scratchpad/OPEN-WORK.md` a month on with `ds`, which owns that file (RESEARCH.md D57). Do not edit the file by hand. Find the row with `grep -n 'Run /suite-review' .scratchpad/OPEN-WORK.md`. When it exists, run `ds set <ID> later "until <date>"`. When it does not, run:
 
 ```
-- suite-review/T1 · Run /suite-review (last <today>, Claude Code <version>) · A · due <date>
+ds add "Run /suite-review" --register --state later --tail "until <date>"
 ```
 
 Run `python3 tools/check_rows.py`, then commit with the subject `docs(research): suite review <today>`.
