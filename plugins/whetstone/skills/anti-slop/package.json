@@ -1,0 +1,9 @@
+{
+  "name": "whetstone-anti-slop",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@oxlint/plugins": "1.98.0",
+    "oxlint": "1.98.0"
+  }
+}

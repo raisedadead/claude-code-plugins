@@ -38,4 +38,9 @@ git -C "$TMP/repo" add a.py
 out="$(cd "$TMP/repo" && "$BIN/tiger-check")" || fail "bin/tiger-check must exit 0 on a clean stage"
 grep -q '^TIGER: CLEAN ' <<<"$out" || fail "bin/tiger-check must print TIGER: CLEAN on a clean stage"
 
+mkdir -p "$TMP/plain"
+code=0
+(cd "$TMP/plain" && GIT_CEILING_DIRECTORIES="$TMP" "$BIN/anti-slop" --base main >/dev/null 2>&1) || code=$?
+[[ $code -eq 64 ]] || fail "bin/anti-slop must exit 64 outside a git work tree, got $code"
+
 printf 'ok test_bin_wrappers\n'
