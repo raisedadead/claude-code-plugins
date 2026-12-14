@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { main } from '../cli/dispatch.ts'
 import { type Review, reviewsFile, tree } from '../engine/branch.ts'
+import { rows, setRow } from '../engine/plan.ts'
+import { formatRow } from '../engine/rows.ts'
 import { run } from '../engine/sh.ts'
 
 export type Result = { code: number; out: string; err: string }
@@ -109,6 +111,14 @@ export function planned(cwd: string): string {
   const path = ds(cwd, 'new', 'demo').out
   file(path, PLAN)
   return path
+}
+
+export function builtRow(cwd: string, id: string, tail: string): void {
+  const plan = join(ds(cwd, 'path').out, 'DOSSIER.md')
+  const text = file(plan)
+  const row = rows(text).rows.find((r) => r.id === id)
+  if (!row) throw new Error(`no row ${id} in ${plan}`)
+  file(plan, setRow(text, row, formatRow({ ...row, state: 'done', tail })))
 }
 
 export function checkedPlan(cwd: string): string {

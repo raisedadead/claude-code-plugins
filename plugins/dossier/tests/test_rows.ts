@@ -122,3 +122,31 @@ test('a scan reports lines that are not rows, and keeps the good ones', () => {
     ],
   )
 })
+
+test('a dossier row in a planned commit closes only through verify', () => {
+  const cwd = repo()
+  const plan = planned(cwd)
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const loose = ds(cwd, 'add', 'Loose work', '--register').out.split(' ')[1] ?? ''
+  const before = [file(plan), file(open)]
+  for (const argv of [
+    ['set', 'O1', 'done', 'built'],
+    ['done', 'O2', '--cite', 'decided'],
+  ]) {
+    const refused = ds(cwd, ...argv)
+    assert.equal(refused.code, 1, argv.join(' '))
+    assert.equal(refused.err, `ds ${argv[0]}: ${argv[1]} is in a planned commit; close it with ds verify ${argv[1]}, then ds done ${argv[1]}`)
+    assert.deepEqual([file(plan), file(open)], before, argv.join(' '))
+  }
+  assert.equal(ds(cwd, 'set', 'O3', 'done', 'approved').code, 0)
+  assert.equal(ds(cwd, 'set', 'O3', 'wait').code, 0)
+  assert.match(ds(cwd, 'done', 'O3', '--cite', 'approved').out, /^- O3 done H Approve the PR · approved$/)
+  assert.match(ds(cwd, 'set', loose, 'done', 'shipped').out, / done A Loose work · shipped$/)
+  for (const [state, tail] of [
+    ['wait', 'moved'],
+    ['later', 'until 2027-01-01'],
+    ['drop', 'moved'],
+  ]) {
+    assert.equal(ds(cwd, 'set', 'O1', state ?? '', tail ?? '').code, 0, state)
+  }
+})

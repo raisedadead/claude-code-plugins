@@ -3,7 +3,7 @@ import { appendFileSync, chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
-import { ds, file, planned, repo, sh } from './kit.ts'
+import { builtRow, ds, file, planned, repo, sh } from './kit.ts'
 
 type Listed = {
   slug: string
@@ -36,7 +36,7 @@ const dossierFile = (cwd: string, slug: string): string =>
 test('ds rows: each live dossier with its counts, its operator rows and its open rows in plan order', () => {
   const cwd = repo()
   planned(cwd)
-  ds(cwd, 'set', 'O2', 'done', 'built')
+  builtRow(cwd, 'O2', 'built')
   assert.deepEqual(listed(cwd), [
     {
       slug: 'demo',

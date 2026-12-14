@@ -161,10 +161,17 @@ export function setState(root: string, id: string, state: State, tail?: string, 
   return formatRow(next)
 }
 
+export function closeByHand(root: string, id: string): void {
+  const { file } = findRow(root, id)
+  if (file === registerFile(root) || !commits(read(file)).some((c) => c.rows.includes(id))) return
+  throw new Refusal(`${id} is in a planned commit; close it with ds verify ${id}, then ds done ${id}`)
+}
+
 export function cmdSet(cwd: string, args: Args): string {
   const [id = '', state = '', ...tail] = args._
   if (!/^O\d+$/.test(id)) throw new Refusal('usage: ds set <O-id> <state> [tail]', 2)
   const root = ledgerRoot(cwd)
+  if (state === 'done') closeByHand(root, id)
   const done = setState(root, id, state as State, tail.length ? tail.join(' ') : undefined, flag(args, 'who'))
   const { file } = findRow(root, id)
   if (file !== registerFile(root)) pinSession(asDossier(dirname(file)))

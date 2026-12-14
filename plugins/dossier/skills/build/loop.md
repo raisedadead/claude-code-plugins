@@ -17,7 +17,7 @@ Follow the steps in order. The plan header gives the dossier branch and its base
 7. When a lane is done, run `ds integrate <lane>`. If a conflict stops it, fix the conflict markers in the paths it names and `git add` them. Run `GIT_EDITOR=true git -C <worktree> rebase --continue`, then run `ds integrate <lane>` again.
 8. Go back to step 4.
 
-A row with no code, such as a decision, is closed with `ds done <id> --cite "<decision>"`.
+A row in no planned commit, such as a decision, is closed with `ds done <id> --cite "<decision>"`. A row in a planned commit closes only through `ds verify <id>` and `ds done <id>`: `ds set <id> done` and `--cite` exit 1 on it.
 
 If a ds command exits 3, the dossier waits on the operator or on rows that are not done. End the turn as `TURN.md` says.
 

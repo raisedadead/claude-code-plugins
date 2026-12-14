@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 import { needs, ready } from '../engine/rows.ts'
 import { rowStates } from '../engine/triage.ts'
-import { checkedPlan, ds, file, planned, repo } from './kit.ts'
+import { builtRow, checkedPlan, ds, file, planned, repo } from './kit.ts'
 
 const row = (tail: string) => ({ id: 'O9', state: 'wait' as const, who: 'H' as const, title: 'Run it', tail })
 
@@ -49,7 +49,7 @@ test('ds next skips an agent row whose after rows are open', () => {
   ds(cwd, 'anchors')
   ds(cwd, 'set', 'O1', 'next', 'after O2')
   assert.match(ds(cwd, 'next').out, /^- O2 next A /)
-  ds(cwd, 'set', 'O2', 'done', '3f2a9c1')
+  builtRow(cwd, 'O2', '3f2a9c1')
   assert.match(ds(cwd, 'next').out, /^- O1 next A Add the b module · after O2/)
   ds(cwd, 'set', 'O1', 'next', 'after O3')
   const held = ds(cwd, 'next')
@@ -63,7 +63,7 @@ test('handoff names the build while an agent row is ready', () => {
   ds(cwd, 'anchors')
   ds(cwd, 'set', 'O3', 'wait', 'after O1')
   assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'an operator row whose rows are open is not handed out')
-  ds(cwd, 'set', 'O1', 'done', '3f2a9c1')
+  builtRow(cwd, 'O1', '3f2a9c1')
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR · after O1\nnext: /dossier:build')
   ds(cwd, 'set', 'O2', 'next', 'after O3')
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR · after O1', 'an agent row waits on a ready operator row: no next, no blocked')

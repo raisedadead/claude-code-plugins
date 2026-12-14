@@ -19,7 +19,8 @@ test('a waiting line stops each build verb with exit 3 (I2)', () => {
     assert.equal(done.code, 3, verb.join(' '))
     assert.equal(done.err, `ds ${verb[0]}: ${TEXT}`)
   }
-  for (const verb of [['done', 'O1', '--cite', 'x'], ['lanes'], ['close', 'all built']]) {
+  assert.equal(ds(cwd, 'done', 'O3', '--cite', 'x').code, 0)
+  for (const verb of [['lanes'], ['close', 'all built']]) {
     assert.doesNotMatch(ds(cwd, ...verb).err, /waits on the operator: its line/, verb.join(' '))
   }
 })
