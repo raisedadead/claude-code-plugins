@@ -8,6 +8,7 @@ export type MapLine = { id: string; lane: string; brief: string }
 
 export const programHome = (root: string): string => join(dossierHome(root), '_programs')
 export const programFile = (root: string, slug: string): string => join(programHome(root), slug, 'PROGRAM.md')
+export const programArchive = (root: string, slug: string): string => join(programHome(root), '_archive', slug)
 
 export function programs(root: string): string[] {
   const home = programHome(root)

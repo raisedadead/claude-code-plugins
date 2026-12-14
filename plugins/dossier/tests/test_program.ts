@@ -200,3 +200,85 @@ test('program: new --adopt takes a ready line and refuses the rest', () => {
   assert.equal(ds(cwd, 'new', 'gate', '--adopt', 'O18').code, 0)
   assert.match(file(open), /^- O18 next A dossier 2026-11-14-gate$/m)
 })
+
+const mapOf = (page: string, ids: string[]) =>
+  file(page, file(page).replace('|---|---|---|', ['|---|---|---|', ...ids.map((id) => `| ${id} | A | |`)].join('\n')))
+
+test('program: close archives a program whose lines are all done or dropped', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const home = join(realpathSync(cwd), '.scratchpad/dossier/_programs')
+  file(open, register('- O10 done A Ship the base · a1b2c3\n- O11 drop A Old idea · replaced\n- O12 next A Other work'))
+  const page = ds(cwd, 'program', 'new', 'p', 'Identity on standards').out
+  mapOf(page, ['O10', 'O11'])
+  file(join(home, 'p/rulings-1.md'), 'note 1: dropped: no gain\n')
+  ds(cwd, 'program', 'new', 'empty', 'Nothing mapped')
+  ds(cwd, 'program', 'new', 'keep', 'Still open')
+  const live = join(cwd, '.scratchpad/dossier/2026-11-14-feature')
+  file(join(live, 'DOSSIER.md'), '# feature\n\nstate: build\nbranch: feature\nbase: main\npr: \nchecked: -\nrow: O12\n\n## Rows\n')
+  const before = file(open)
+  const text = file(page)
+
+  process.env.CLAUDE_CODE_SESSION_ID = 'closer'
+  const done = ds(cwd, 'program', 'close', 'p', 'Shipped', 'the', 'identity', 'work')
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  assert.equal(existsSync(join(live, '.sessions')), false)
+  assert.equal(done.code, 0, done.err)
+  assert.equal(done.out, `closed p → ${join(home, '_archive/p')}`)
+  assert.equal(existsSync(join(home, 'p')), false)
+  assert.equal(
+    file(join(home, '_archive/p/PROGRAM.md')),
+    text.replace('# Program: Identity on standards\n', '# Program: Identity on standards\n\nclosed: 2026-11-14 Shipped the identity work\n'),
+  )
+  assert.equal(file(join(home, '_archive/p/rulings-1.md')), 'note 1: dropped: no gain\n')
+  assert.equal(file(open), before)
+  assert.equal(ds(cwd, 'program', 'status').out, 'empty · done 0/0 · yours 0 · ready 0 · blocked 0\nkeep · done 0/0 · yours 0 · ready 0 · blocked 0')
+
+  assert.equal(ds(cwd, 'program', 'close', 'empty', 'Nothing to do').code, 0)
+  assert.deepEqual(readdirSync(join(home, '_archive')).sort(), ['empty', 'p'])
+})
+
+test('program: close refuses an open line, a bad slug and a taken archive', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const home = join(realpathSync(cwd), '.scratchpad/dossier/_programs')
+  file(
+    open,
+    register(
+      [
+        '- O10 done A Ship the base · a1b2c3',
+        '- O11 next A Build it',
+        '- O12 now A Running',
+        '- O13 wait H Give the go',
+        '- O14 later A Someday · until 2027-01-01',
+      ].join('\n'),
+    ),
+  )
+  const page = ds(cwd, 'program', 'new', 'p', 'Identity on standards').out
+  mapOf(page, ['O10', 'O11', 'O12', 'O13', 'O14', 'O19', 'G1'])
+  const before = [file(open), file(page)]
+
+  const refused = ds(cwd, 'program', 'close', 'p', 'Shipped')
+  assert.equal(refused.code, 1)
+  assert.equal(
+    refused.err,
+    'ds program close: open lines; finish or drop them first:\n- O11 next A Build it\n- O12 now A Running\n- O13 wait H Give the go\n- O14 later A Someday · until 2027-01-01\n- O19 · not in OPEN-WORK.md\n- G1 · not a line ID',
+  )
+  for (const [argv, code, why] of [
+    [['program', 'close'], 2, /usage/],
+    [['program', 'close', 'p'], 2, /usage/],
+    [['program', 'close', 'nope', 'Shipped'], 1, /no program nope/],
+  ] as const) {
+    const done = ds(cwd, ...argv)
+    assert.equal(done.code, code, argv.join(' '))
+    assert.match(done.err, why)
+  }
+  assert.deepEqual([file(open), file(page)], before)
+
+  ds(cwd, 'program', 'new', 'q', 'Second try')
+  file(join(home, '_archive/q/PROGRAM.md'), '# Program: First try\n')
+  const taken = ds(cwd, 'program', 'close', 'q', 'Shipped')
+  assert.equal(taken.code, 1)
+  assert.match(taken.err, /_archive\/q already exists/)
+  assert.equal(existsSync(join(home, 'q/PROGRAM.md')), true)
+})

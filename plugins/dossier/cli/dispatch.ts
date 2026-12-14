@@ -2,7 +2,7 @@ import { Refusal } from '../engine/sh.ts'
 import { cmdAnchors, cmdDone, cmdIntegrate, cmdLanes, cmdMission, cmdNext, cmdVerify } from './build.ts'
 import { cmdCi, cmdHandoff, cmdRows, cmdStatus, cmdTurn } from './handoff.ts'
 import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdPin, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
-import { cmdProgramAdd, cmdProgramNew, cmdProgramStatus } from './program.ts'
+import { cmdProgramAdd, cmdProgramClose, cmdProgramNew, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
 
 type Command = { run: (cwd: string, args: Args) => string; usage: string }
@@ -68,6 +68,11 @@ export const COMMANDS: Record<string, Command> = {
     run: cmdProgramStatus,
     usage:
       'program status [<slug>]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; writes nothing',
+  },
+  'program close': {
+    run: cmdProgramClose,
+    usage:
+      'program close <slug> "<one line>"  when every line on the map is done or dropped, write the line under the title and move the program folder to _programs/_archive',
   },
 }
 

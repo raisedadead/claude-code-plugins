@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { appendRow, header, rows } from '../engine/plan.ts'
-import { addMapLine, mapLines, page, programFile, programs, SLUG } from '../engine/program.ts'
+import { addMapLine, mapLines, page, programArchive, programFile, programs, SLUG } from '../engine/program.ts'
 import { formatRow, isPaused, needs, type Row, waitsOnOperator, type Who } from '../engine/rows.ts'
 import { Refusal } from '../engine/sh.ts'
-import { type Dossier, ledgerFiles, ledgerRoot, liveDossiers, read, readOr, REGISTER_HEAD, registerFile, takeId, write } from '../engine/store.ts'
+import { type Dossier, ledgerFiles, ledgerRoot, liveDossiers, now, read, readOr, REGISTER_HEAD, registerFile, takeId, write } from '../engine/store.ts'
 import { rowStates } from '../engine/triage.ts'
 import { statusOf } from './handoff.ts'
 import { type Args, checked, flag } from './plan.ts'
@@ -11,6 +12,8 @@ import { type Args, checked, flag } from './plan.ts'
 const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
 type View = { summary: string; groups: Map<Group, string[]> }
+
+const offRegister = (id: string): string => `- ${id} · ${/^O\d+$/.test(id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`
 
 function view(root: string, slug: string): View {
   const lines = mapLines(read(programFile(root, slug)))
@@ -25,7 +28,7 @@ function view(root: string, slug: string): View {
   for (const line of lines) {
     const row = register.find((r) => r.id === line.id)
     if (!row) {
-      put('Fix the page', `- ${line.id} · ${/^O\d+$/.test(line.id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`)
+      put('Fix the page', offRegister(line.id))
       continue
     }
     const item = (...parts: string[]): string => [`- ${row.id} ${row.title}`, ...(line.lane ? [`lane ${line.lane}`] : []), ...parts.filter(Boolean)].join(' · ')
@@ -112,4 +115,29 @@ export function cmdProgramAdd(cwd: string, args: Args): string {
   }
   write(path, addMapLine(text, { id: row.id, lane: flag(args, 'lane') ?? '', brief: flag(args, 'brief') ?? '' }))
   return formatRow(row)
+}
+
+export function cmdProgramClose(cwd: string, args: Args): string {
+  const [slug = '', ...words] = args._
+  const line = words.join(' ').trim()
+  if (!slug || !line) throw new Refusal('usage: ds program close <slug> "<one line>"', 2)
+  const root = ledgerRoot(cwd)
+  const path = programFile(root, slug)
+  if (!SLUG.test(slug) || !existsSync(path)) throw new Refusal(`no program ${slug}; programs: ${programs(root).join(', ') || 'none'}`)
+  const register = rows(readOr(registerFile(root), REGISTER_HEAD)).rows
+  const text = read(path)
+  const open = mapLines(text).flatMap(({ id }) => {
+    const row = register.find((r) => r.id === id)
+    if (!row) return [offRegister(id)]
+    return row.state === 'done' || row.state === 'drop' ? [] : [formatRow(row)]
+  })
+  if (open.length) throw new Refusal(`open lines; finish or drop them first:\n${open.join('\n')}`)
+  const target = programArchive(root, slug)
+  if (existsSync(target)) throw new Refusal(`${target} already exists`)
+  const closed = `closed: ${now().slice(0, 10)} ${line}`
+  const title = /^# Program: .*\n/m
+  mkdirSync(dirname(target), { recursive: true })
+  renameSync(dirname(path), target)
+  write(join(target, 'PROGRAM.md'), title.test(text) ? text.replace(title, (head) => `${head}\n${closed}\n`) : `${closed}\n\n${text}`)
+  return `closed ${slug} → ${target}`
 }
