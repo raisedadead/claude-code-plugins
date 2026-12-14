@@ -39,3 +39,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## anti-slop
+
+`skills/anti-slop/vendor/` is copied from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) `skills/install-anti-slop/` at commit `63dbb09f73438e550a6991dc6d778f979ffbf183` (2026-11-20), MIT, Copyright (c) 2026 Dillon Mulroy. Its licence text is `skills/anti-slop/vendor/LICENSE`; `skills/anti-slop/vendor/UPSTREAM.md` lists the files and the deviations.
+
+`skills/anti-slop/vendor/assets/anti-slop/vendor/eslint-stylistic/` holds a rule that anti-slop copied from [ESLint Stylistic](https://github.com/eslint-stylistic/eslint-stylistic) at commit `435c3ea0fd26a5fef9042c4b36b6e165fbbf8d08`, MIT, Copyright OpenJS Foundation and other contributors, and Copyright (c) 2023-PRESENT ESLint Stylistic contributors. Its licence text is the `LICENSE` file in that folder.

@@ -159,7 +159,7 @@ every_test_named() {
 }
 
 claim_check() {
-	git ls-files -z '*.md' | grep -zv tests/fixtures/ | xargs -0 plugins/whetstone/bin/claim-check
+	git ls-files -z '*.md' | grep -zv -e tests/fixtures/ -e skills/anti-slop/vendor/ | xargs -0 plugins/whetstone/bin/claim-check
 }
 
 validate() {
