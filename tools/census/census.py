@@ -165,6 +165,7 @@ SCRIPT_SKILLS = {
     "lint-skill": "whetstone:skill-smith",
     "run-slice": "whetstone:tdd-cycle",
     "html-report": "whetstone:html-report",
+    "anti-slop": "whetstone:anti-slop",
 }
 HEREDOC = re.compile(
     r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n.*?(?:^\s*\2\s*$|\Z)",

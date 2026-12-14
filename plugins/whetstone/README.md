@@ -1,6 +1,6 @@
 # whetstone
 
-Engineering-craft skills that sharpen the edge before you cut. TDD, skill lint, column budget and HTML report end in a script's exit code, so "done" is a checkable fact. The `flake-runner` flaky-test rate is computed and printed, and sets no exit code. Doubt review and the research verdicts are model-judgment. The method skills — `grill`, `diagnose`, `prototype`, `domain-modeling`, `codebase-design` — have no computed gate.
+Engineering-craft skills that sharpen the edge before you cut. TDD, skill lint, column budget, HTML report and the anti-slop pass end in a script's exit code, so "done" is a checkable fact. The `flake-runner` flaky-test rate is computed and printed, and sets no exit code. Doubt review and the research verdicts are model-judgment. The method skills — `grill`, `diagnose`, `prototype`, `domain-modeling`, `codebase-design` — have no computed gate.
 
 Under managed settings or a Team or Enterprise `/login`, Claude Code's built-in guard `sec-default` does not run the skill lint reminder. The skills and `bin/` commands still work.
 
@@ -13,4 +13,4 @@ Docs live at the repository root, which is not shipped to the install path — t
 Local to this plugin:
 
 - [CHANGELOG.md](./CHANGELOG.md)
-- [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) — files adapted from mattpocock/skills, MIT
+- [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) — files adapted from mattpocock/skills, and anti-slop's install skill copied from dmmulroy/anti-slop, both MIT

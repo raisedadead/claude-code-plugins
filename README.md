@@ -54,11 +54,12 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 | `/whetstone:skill-smith`      | frontmatter, line budget, reference depth     |
 | `/whetstone:tiger-style`      | column budget computed from the staged diff   |
 | `/whetstone:html-report`      | exit 1 on a diagram that does not parse       |
+| `/whetstone:anti-slop`        | exit 1 on an anti-slop finding on a changed TS/JS line |
 | `/whetstone:research-report`  | every claim gets a verdict or `UNRULED`       |
 
 The other whetstone skills are methods with no computed gate: `grill`, `diagnose`, `prototype`, `domain-modeling` and `codebase-design`. They are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) under its MIT licence; [THIRD_PARTY_NOTICES.md](./plugins/whetstone/THIRD_PARTY_NOTICES.md) lists each file. whetstone also ships the `verify-claims` workflow and the `gatherer`, `plan-checker`, `reviewer`, `security-reviewer`, `whetstone-scout`, `whetstone-grounder` and `whetstone-doubter` agents. The operator's rig holds each of them to a read-only shell and scratch-only writes. The verdicts are model-judgment.
 
-whetstone also ships its scripts as commands on the Bash tool's `PATH` while it is enabled: `run-slice`, `lint-skill`, `flake-runner <N> <results.json> <cmd...>` (reruns a test and prints its flakiness rate), `tiger-check <repo>` (column budget of the lines a commit adds), `claim-check <path>...` (prose asserting enforcement that names nothing checkable) and `html-report <report.md> <report.html>`.
+whetstone also ships its scripts as commands on the Bash tool's `PATH` while it is enabled: `run-slice`, `lint-skill`, `flake-runner <N> <results.json> <cmd...>` (reruns a test and prints its flakiness rate), `tiger-check <repo>` (column budget of the lines a commit adds), `claim-check <path>...` (prose asserting enforcement that names nothing checkable), `html-report <report.md> <report.html>` and `anti-slop --base <ref>` (anti-slop's oxlint rules on the TS/JS lines a change adds).
 
 ## Quickstart
 
