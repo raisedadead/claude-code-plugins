@@ -1,6 +1,6 @@
 ---
 name: suite-review
-description: Run the monthly evidence review of this repo's plugin skills. Count each skill's opportunities and uses with the census, read what happened where a skill was not used, put each skill in one bucket, act, and write the actions as predictions with a check date. Use when the operator says "suite review" or "monthly review", or when the suite-review line on LATER.md is due.
+description: Run the weekly evidence review of this repo's plugin skills. Count each skill's opportunities and uses with the census, read what happened where a skill was not used, put each skill in one bucket on that data, act, and write the actions as predictions with a check date. Use when the operator says "suite review" or "weekly review", or when the suite-review line of OPEN-WORK.md is due.
 ---
 
 # Suite review
@@ -9,9 +9,11 @@ This skill is repo-local and unshipped. It reviews the skills in `plugins/*/skil
 
 The cut rule (D53): cut a skill only when its trigger occurs, it is not used, and the outcome without it is as good. A use count alone decides nothing.
 
+Each bucket, action and prediction cites the data it rests on: a count or a missing detector in step 1's output, a CHANGELOG entry, a commit date, or a transcript read in step 3.
+
 ## 1. Measure
 
-`<since>` is the date of the last review commit, else 30 days ago:
+`<since>` is the date of the last review commit, else 7 days ago:
 
 ```bash
 git log -1 --format=%as --grep='^docs(research): suite review'
@@ -39,7 +41,7 @@ Read the entries since `<since>` in `https://raw.githubusercontent.com/anthropic
 
 ## 2. Check the last predictions
 
-Read every §O row whose `check-by` date is on or before today, and check its prediction. A confirmed prediction is promoted to a §F or §D row and the row is deleted. A refuted one reverts its change, or the row gets a new prediction and date with the reason. A row that waits on another row or on the operator keeps a `check-by` that names what it waits on.
+Read every §O row whose `check-by` date is on or before today, and check its prediction. Check a prediction about census counts against a census run with `--since <that row's started date>`, not the review's `<since>`. A confirmed prediction is promoted to a §F or §D row and the row is deleted. A refuted one reverts its change, or the row gets a new prediction and date with the reason. A row that waits on another row or on the operator keeps a `check-by` that names what it waits on.
 
 ## 3. Read the outcomes
 
@@ -88,7 +90,7 @@ First commit date: `git log --diff-filter=A --format=%as -- plugins/<plugin>/ski
 
 Write one §O row in `RESEARCH.md` for this review: the stride names the actions, `started` is today, `prediction` lists what the next census will show for each action, and `check-by` is the next review date. Keep §O at 7 rows or fewer: drop or merge a row, with its reason, before you add one past the cap.
 
-Defer the suite-review row of `.scratchpad/OPEN-WORK.md` a month on with `ds`, which owns that file (RESEARCH.md D57). Do not edit the file by hand. Find the row with `grep -n 'Run /suite-review' .scratchpad/OPEN-WORK.md`. When it exists, run `ds set <ID> later "until <date>"`. When it does not, run:
+Defer the suite-review row of `.scratchpad/OPEN-WORK.md` a week on with `ds`, which owns that file (RESEARCH.md D57). Do not edit the file by hand. Find the row with `grep -n 'Run /suite-review' .scratchpad/OPEN-WORK.md`. When it exists, run `ds set <ID> later "until <date>"`. When it does not, run:
 
 ```
 ds add "Run /suite-review" --register --state later --tail "until <date>"
