@@ -20,6 +20,7 @@ Check each of these against the code, not against the plan's own words:
 - Each `file:line` claim: read the whole function it cites. A wrong or stale cite is a finding.
 - Each check: does it fail today and pass when the work is done? A guard check must pass today.
 - Each host call, API, flag or config key: does it exist? Check the library, the binary or the docs.
+- Each operator step that sets a vendor permission, scope, role or UI choice: fetch the vendor's doc, and check that the step names each scope or setting the doc says the choice requires. A step that no fetched doc backs is a `block`; the finding names each URL you fetched and what it lacks, or that it could not be read.
 - Scope: a needed change with no row or planned commit, or a planned path that the change does not need.
 - Edge cases: an input the plan does not name that the code will meet.
 - Decisions: a choice the plan makes that is the operator's and has no answer recorded.
