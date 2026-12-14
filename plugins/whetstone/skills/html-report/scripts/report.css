@@ -28,6 +28,7 @@
   box-sizing: border-box;
 }
 html {
+  font-size: 125%;
   scroll-padding-top: 16px;
 }
 body {
@@ -35,7 +36,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font:
-    17px/1.65 -apple-system,
+    1.0625rem/1.65 -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
     Inter,
@@ -44,7 +45,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 header.top {
-  max-width: 1240px;
+  max-width: 1550px;
   margin: 0 auto;
   padding: 40px 32px 8px;
 }
@@ -63,11 +64,11 @@ header.top .meta p {
   margin: 0.3rem 0;
 }
 .layout {
-  max-width: 1240px;
+  max-width: 1550px;
   margin: 0 auto;
   padding: 0 32px 96px;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 48px;
 }
 nav.toc {
@@ -128,7 +129,7 @@ nav.toc a.on {
 }
 main {
   min-width: 0;
-  max-width: 76ch;
+  max-width: 51rem;
 }
 main h2 {
   font-size: 1.5rem;
@@ -245,7 +246,7 @@ figcaption {
   color: #6e6e73;
   text-align: center;
 }
-@media (max-width: 980px) {
+@media (max-width: 1431px) {
   .layout {
     grid-template-columns: 1fr;
     gap: 0;
@@ -259,7 +260,7 @@ figcaption {
     margin: 16px 0;
   }
   main {
-    max-width: none;
+    max-width: 51rem;
   }
 }
 @media print {
@@ -282,7 +283,7 @@ nav.toc summary {
 nav.toc summary::-webkit-details-marker {
   display: none;
 }
-@media (max-width: 980px) {
+@media (max-width: 1431px) {
   header.top h1 {
     font-size: 1.6rem;
   }

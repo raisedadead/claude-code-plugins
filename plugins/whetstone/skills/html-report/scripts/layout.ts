@@ -16,7 +16,7 @@ const FIXED = {
 
 const CSS = readFileSync(new URL('./report.css', import.meta.url), 'utf8')
 const SCRIPT = [
-  "if (matchMedia('(max-width:980px)').matches) document.querySelector('nav.toc details').removeAttribute('open')",
+  "if (matchMedia('(max-width:1431px)').matches) document.querySelector('nav.toc details').removeAttribute('open')",
   "const links = [...document.querySelectorAll('nav.toc a')]",
   'const heads = links.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean)',
   'const spy = () => {',

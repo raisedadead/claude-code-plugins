@@ -89,7 +89,7 @@ try {
   mkdirSync(dirname(resolve(target)), { recursive: true })
   writeFileSync(target, html)
   const page = await browser.newPage()
-  await page.setViewport({ width: 1200, height: 900 })
+  await page.setViewport({ width: 1500, height: 900 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.goto(pathToFileURL(resolve(target)).href, { waitUntil: 'load' })
   const figures = await page.$$('figure.diagram')

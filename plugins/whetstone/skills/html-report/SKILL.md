@@ -39,7 +39,7 @@ A heading such as `Decision log` stays in the body. The table of contents lists 
 
 ## Write for the reader
 
-The reader did not see the work. Write plain English with fewer words: short sentences, the active voice, one idea in each paragraph. Go technical only when the reader asks for it.
+The reader did not see the work. Say more with fewer words: cut each word that adds no fact, and use a table or a diagram where it replaces a paragraph. Write plain English: short sentences, the active voice, one idea in each paragraph. Go technical only when the reader asks for it.
 
 - Name a thing by what it does, not by a working label such as a task ID, a ledger row or a pane name. "The opt-in line, added now" is clear; "T13" is not.
 - Define each technical term at its first use. Expand each abbreviation once. With 3 or more terms, add a short word list.
