@@ -130,7 +130,7 @@ function pinnedDossier(live: Dossier[]): Dossier | undefined {
   return dir ? live.find((d) => realpathSync(d.dir) === dir) : undefined
 }
 
-function asDossier(dir: string): Dossier {
+export function asDossier(dir: string): Dossier {
   const name = basename(dir)
   return { dir, name, slug: name.replace(DATE, ''), file: join(dir, 'DOSSIER.md') }
 }

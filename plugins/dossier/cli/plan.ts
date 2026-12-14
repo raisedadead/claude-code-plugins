@@ -5,6 +5,7 @@ import { appendRow, type Check, checks, commits, header, lint, planHash, rows, s
 import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
+  asDossier,
   carryPin,
   type Dossier,
   dossierHome,
@@ -139,12 +140,14 @@ export function cmdAdd(cwd: string, args: Args): string {
   if (!STATES.includes(state)) throw new Refusal(`state must be one of ${STATES.join(', ')}`, 2)
   const who = (flag(args, 'who') ?? 'A') as Who
   if (who !== 'A' && who !== 'H') throw new Refusal('who must be A or H', 2)
-  const file = args.flags.register ? registerFile(root) : dossierOf(cwd, args).file
+  const dossier = args.flags.register ? undefined : dossierOf(cwd, args)
+  const file = dossier ? dossier.file : registerFile(root)
   const draft = checked({ id: 'O0', state, who, title, tail: deferred(state, flag(args, 'tail') ?? '') })
   const row = { ...draft, id: takeId(root) }
-  const before = args.flags.register ? readOr(file, REGISTER_HEAD) : read(file)
+  const before = dossier ? read(file) : readOr(file, REGISTER_HEAD)
   write(file, appendRow(before, formatRow(row)))
   logFor(root, file, `add ${formatRow(row).slice(2)}`)
+  if (dossier) pinSession(dossier)
   return formatRow(row)
 }
 
@@ -161,13 +164,17 @@ export function setState(root: string, id: string, state: State, tail?: string, 
 export function cmdSet(cwd: string, args: Args): string {
   const [id = '', state = '', ...tail] = args._
   if (!/^O\d+$/.test(id)) throw new Refusal('usage: ds set <O-id> <state> [tail]', 2)
-  return setState(ledgerRoot(cwd), id, state as State, tail.length ? tail.join(' ') : undefined, flag(args, 'who'))
+  const root = ledgerRoot(cwd)
+  const done = setState(root, id, state as State, tail.length ? tail.join(' ') : undefined, flag(args, 'who'))
+  const { file } = findRow(root, id)
+  if (file !== registerFile(root)) pinSession(asDossier(dirname(file)))
+  return done
 }
 
 export function cmdLog(cwd: string, args: Args): string {
   const note = args._.join(' ').trim()
   if (!note) throw new Refusal('usage: ds log "<note>"', 2)
-  log(dossierOf(cwd, args), `note ${note}`)
+  log(workOn(cwd, args), `note ${note}`)
   return 'logged'
 }
 

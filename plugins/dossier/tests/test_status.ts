@@ -118,8 +118,8 @@ test('rows --session pins the dossier that session works on, and none for a sess
   assert.equal(used(cwd, 's-two'), 'other', 'a build command pins the session')
   assert.equal(file(join(dirname(other), '.sessions')), 's-two\n', 'two pins give one line')
   assert.equal(ds(cwd, 'set', 'O3', 'done', 'approved').code, 0)
-  assert.equal(used(cwd, 's-two'), 'other', 'ds set on a row of another dossier moves no pin')
-  assert.equal(file(join(dirname(path), '.sessions')), 's-one\n')
+  assert.equal(used(cwd, 's-two'), 'demo', 'ds set on a row of another dossier moves the pin to it')
+  assert.equal(file(join(dirname(path), '.sessions')), 's-one\ns-two\n')
   delete process.env.CLAUDE_CODE_SESSION_ID
 })
 

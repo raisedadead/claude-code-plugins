@@ -123,6 +123,35 @@ test('ds rows: each plan, build or ship command moves the pin, also when it refu
   }
 })
 
+test('ds rows: each command that writes to a dossier moves the pin', () => {
+  const cwd = repo()
+  planned(cwd)
+  ds(cwd, 'new', 'other')
+  const id = ds(cwd, 'add', 'A row of the other dossier', '--dossier', 'other').out.split(' ')[1] ?? ''
+  const verbs = [
+    ['add', 'Another row', '--dossier', 'other'],
+    ['log', 'a note', '--dossier', 'other'],
+    ['set', id, 'done', 'built'],
+  ]
+  for (const argv of verbs) {
+    as('s-one', () => {
+      ds(cwd, 'next', '--dossier', 'demo')
+      assert.equal(ds(cwd, ...argv).code, 0, argv.join(' '))
+    })
+    assert.deepEqual(pins(cwd, 's-one'), [['other', undefined]], argv.join(' '))
+  }
+  as('s-one', () => {
+    ds(cwd, 'next', '--dossier', 'demo')
+    const added = ds(cwd, 'add', 'A register row', '--register')
+    const line = added.out.split(' ')[1] ?? ''
+    assert.equal(added.code, 0)
+    assert.equal(ds(cwd, 'set', line, 'done', 'built').code, 0)
+    assert.match(ds(cwd, 'add', 'Fix', 'T4', 'again', '--dossier', 'other').err, /another ID/, 'an add refused after it picks the dossier')
+  })
+  assert.deepEqual(pins(cwd, 's-one'), [['demo', undefined]], 'a register row, added or set, and a refused add leave the pin')
+  assert.match(ds(cwd, 'set', 'O999', 'nope').err, /state must be one of/, 'a bad state is refused before the row lookup')
+})
+
 test('ds pin --from carries the pin of the session before a /clear to the new session', () => {
   const cwd = repo()
   planned(cwd)
@@ -147,14 +176,13 @@ test('ds: with two live dossiers, a pinned session needs no --dossier', () => {
   assert.equal(ds(cwd, 'log', 'no pin').code, 1, 'a session with no pin still names one')
 })
 
-test('ds rows: a read or a row edit moves no pin', () => {
+test('ds rows: a read moves no pin', () => {
   const cwd = repo()
   const state = process.env.DS_STATE_DIR ?? ''
   planned(cwd)
   const other = ds(cwd, 'new', 'other').out
   as('s-one', () => {
     ds(cwd, 'next', '--dossier', 'demo')
-    const added = ds(cwd, 'add', 'A row', '--dossier', 'other').out.split(' ')[1] ?? ''
     for (const argv of [
       ['handoff', '--dossier', 'other'],
       ['turn', '--dossier', 'other'],
@@ -164,13 +192,11 @@ test('ds rows: a read or a row edit moves no pin', () => {
       ['ship-args', '--dossier', 'other'],
       ['status'],
       ['rows', '--json', '--session', 's-one'],
-      ['log', 'a note', '--dossier', 'other'],
-      ['set', added, 'drop', 'not needed'],
     ])
       ds(cwd, ...argv)
   })
   assert.deepEqual(pins(cwd, 's-one'), [['demo', undefined]])
-  assert.equal(existsSync(join(dirname(other), '.sessions')), false, 'no read or row edit records the session')
+  assert.equal(existsSync(join(dirname(other), '.sessions')), false, 'no read records the session')
   as('s-one', () => assert.equal(ds(cwd, 'close', 'stopped', '--dossier', 'other').code, 0))
   assert.deepEqual(pins(cwd, 's-one'), [['demo', undefined]], 'closing another dossier keeps the pin')
   listed(cwd, '--session', 's-two')
