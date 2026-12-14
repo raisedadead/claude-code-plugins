@@ -12,6 +12,8 @@ You are the Chief of Staff. You ask the questions and write the plan text. The `
 
 Discovery is the long part of the work, and it comes before the plan text. A surprise that the plan check or a review finds later is a gap in this step.
 
+- A dossier is one focused change on one branch of one repo. Work too large or complex for one dossier, in one repo or across repos, is a program: plan it with `/dossier:program`. A dossier that changes another repo stays in this ledger and is built from a worktree of that repo with `DS_ROOT` set to the main checkout of this repo, where `.scratchpad/` lives.
+
 - Read each file the plan changes, and each file or command that consumes it.
 - Each fact in the plan carries its probe: the command and its result, or a `path:line`. A fact with no probe stays out of the plan.
 - Run each command the plan hands out, a check or a step of a row, before it goes in: with `--help`, as a dry run, or on a sample.
@@ -21,12 +23,12 @@ Discovery is the long part of the work, and it comes before the plan text. A sur
 
 1. `ds new <slug> --branch <branch>` prints the plan file. When a program page (`/dossier:program`) maps the line of this dossier, run `ds new <slug> --adopt O<N> --branch <branch>`, so the line keeps its ID. The branch is the name the kernel's worktree rule gives this session and topic; the build makes its worktree under that name. Fill the file in this order. `${CLAUDE_PLUGIN_ROOT}/FORMAT.md` has the exact shape.
    - **Goal**: the operator's words, quoted.
-   - **Scope**: one `- in:` line and one `- out:` line.
+   - **Scope**: one `- in:` line and one `- out:` line. Once a plan check is recorded, a changed Scope needs a fresh plan check: `ds amend` exits 1 on it. Each thing asked for that this dossier does not do goes under `### Parked` in `## Notes`, one line each: a note, not a row.
    - **Decisions**: grill the operator with the `whetstone:grill` method: the goal first, then one section at a time, each a Decide card in the grill format. Ask only what the session cannot settle, and ask a settled decision again only when an answer changes its premise. Look up each fact with a `whetstone:gatherer` agent. Write one numbered line per decision, `<question> — <answer> · <date>`.
      - "Discuss more" on a decision: answer it `split into <n>, <m>` and ask the parts as new numbered decisions.
      - A decision only someone outside the room can answer: write the `whetstone:grill` questionnaire to `questionnaire-<n>.md` in the dossier folder (`ds path`), answer the decision `waits on <who>: <questionnaire path>`, and add a row for it with `ds add "<title>" --who H --state wait`.
      - Then add `confirmed: "<the operator's words>"`.
-   - **Rows**: add each with `ds add "<title>"`, never by hand, before any section names it. Put row detail under `## Notes` as `### O<N>`.
+   - **Rows**: add each with `ds add "<title>"`, never by hand, before any section names it. Put row detail under `## Notes` as `### O<N>`, starting with `size: <n>`, your estimate of the lines the row changes. A row that grows to twice its size stops in the build and goes to the operator (model-judgment: no `ds` command measures it).
    - **Checks**: each check is a command that fails today and passes when the work is done. A guard check passes today and must stay green. For a check that reads files of the tree, write its sample: the files as the finished work leaves them, under `samples/<check name>/` in the dossier folder (`ds path`). For a guard, the sample holds the fault it must catch. `ds check --baseline` runs each check on its sample.
    - **Edge cases**: `- <case> → <row or check>`.
    - **Commits**: the planned commits, with subject, rows and paths. Plan few commits, and keep each one whole.

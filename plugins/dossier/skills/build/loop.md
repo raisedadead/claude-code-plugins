@@ -14,6 +14,7 @@ Follow the steps in order. The plan header gives the dossier branch and its base
    - PASS: read the diff against the row and its plan line. Then run `ds done <id>`.
    - FAIL: fix it once from the failure.
    - A second FAIL: run `ds set <id> wait "<reason>"` and go on.
+   - A change that grows to twice the `size:` in the row's notes: stop the row with `ds set <id> wait "grew to <n> lines, size <m>" --who H` and go on.
 7. When a lane is done, run `ds integrate <lane>`. If a conflict stops it, fix the conflict markers in the paths it names and `git add` them. Run `GIT_EDITOR=true git -C <worktree> rebase --continue`, then run `ds integrate <lane>` again.
 8. Go back to step 4.
 

@@ -1,6 +1,6 @@
 ---
 name: program
-description: Plan a program, a dossier of dossiers, and track it in layers. Invoke when the user says "ds:program", "plan a program", "dossier of dossiers", or when a goal needs more than one dossier or a sequence of operator steps between dossiers.
+description: Plan a program, a dossier of dossiers, and track it in layers. Invoke when the user says "ds:program", "plan a program", "dossier of dossiers", or when a goal needs more than one dossier, for large or complex work in one repo, work across repos, or a sequence of operator steps between dossiers.
 argument-hint: <slug> [goal sentence]
 ---
 
@@ -12,7 +12,9 @@ A program is one page, `.scratchpad/dossier/_programs/<slug>/PROGRAM.md`, and a 
 
 - Quote the operator's goal. Read the open work: `ds triage` and the register.
 - Split the goal into dossiers and operator steps. A dossier is work of more than one commit. An operator step is a line `--who H`, such as a go, a login or a review by a person outside the room.
-- A dossier that changes another repo stays in this ledger. It lands from a worktree of that repo, with `DS_ROOT` set to this repo.
+- Each dossier is one focused change on one branch of one repo. A program holds work that is large or complex for one dossier, in one repo or across repos.
+- A dossier that changes another repo stays in this ledger. It lands from a worktree of that repo, with `DS_ROOT` set to the main checkout of this repo, where `.scratchpad/` lives.
+- When a later dossier needs an earlier one installed (a plugin, a tool release, an applied config), map an operator line between them, such as "refresh and reload the plugins", with `--who H --after <the earlier line>`, and give the later line `--after` that operator line.
 
 ## Steps
 

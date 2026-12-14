@@ -451,3 +451,36 @@ test('a sample run does not read the repository around it', () => {
   const done = ds(cwd, 'check', '--baseline')
   assert.match(done.err, /FAIL in-git: exit 0, want anything but exit 0; sample: exit 128, want exit 0/)
 })
+
+const sibling = (home: string, name: string): string => {
+  const dir = join(dirname(home), name)
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 1\n')
+  sh(dir, 'git init -q -b main && git add . && git commit -qm "chore: init" && git switch -qc demo')
+  return dir
+}
+
+test('a dossier of another repo builds from its worktree with DS_ROOT', () => {
+  const home = repo()
+  checkedPlan(home)
+  assert.equal(ds(home, 'new', 'other').code, 0)
+  const lib = sibling(home, 'lib')
+  const wrong = sibling(home, 'wrong')
+  assert.match(ds(lib, 'next').err, /no live dossier/)
+
+  process.env.DS_ROOT = home
+  try {
+    assert.equal(ds(lib, 'anchors').code, 0)
+    assert.equal(ds(lib, 'next').out, '- O1 next A Add the b module')
+    build(lib, 'src/b.ts', 'feat(b): add the b module')
+    const passed = ds(lib, 'verify', 'O1')
+    assert.equal(passed.code, 0, passed.err)
+    assert.match(passed.out, /VERIFY O1: PASS/)
+    const failed = ds(wrong, 'verify', 'O1')
+    assert.equal(failed.code, 1)
+    assert.match(failed.err, /no fixup! commit for "feat\(b\): add the b module"/)
+  } finally {
+    delete process.env.DS_ROOT
+  }
+  assert.equal(existsSync(join(lib, '.scratchpad')), false)
+})

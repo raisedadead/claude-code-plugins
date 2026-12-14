@@ -6,7 +6,7 @@ argument-hint: '"<one line>"'
 
 # ds:close
 
-1. Settle each open row first: `ds done <id>`, `ds set <id> later "until <YYYY-MM-DD>"`, or `ds set <id> drop "<reason>"`.
+1. Settle each open row first: `ds done <id>`, `ds set <id> later "until <YYYY-MM-DD>"`, or `ds set <id> drop "<reason>"`. Ask the operator about each line under `### Parked` in the notes: a register row with `ds add "<title>" --register --state later --tail "until <YYYY-MM-DD>"`, or dropped.
 2. Write one line that says what the dossier delivered.
 3. `ds close "<that line>"`. It refuses open rows. It moves the rows that wait or are deferred to `OPEN-WORK.md` with the same IDs, writes the line, moves the folder to `_archive/` and prints triage.
 4. Settle each row that the triage lists.
