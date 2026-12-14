@@ -21,6 +21,7 @@ Check each of these against the code, not against the plan's own words:
 - Each check: does it fail today and pass when the work is done? A guard check must pass today.
 - Each host call, API, flag or config key: does it exist? Check the library, the binary or the docs.
 - Each operator step that sets a vendor permission, scope, role or UI choice: fetch the vendor's doc, and check that the step names each scope or setting the doc says the choice requires. A step that no fetched doc backs is a `block`; the finding names each URL you fetched and what it lacks, or that it could not be read.
+- Each operator step that names a device, app or account of the operator's: search the past session transcripts under `~/.claude/projects/`, in each folder whose name is the path of the repo, one of its worktrees or a repo the plan names, with `/` and `.` turned into `-` (subagent transcripts included), with `grep -rniEo '.{0,200}<name>.{0,200}'` and the regex characters of `<name>` escaped. Probe it with a read-only command when one reaches it. Only the operator's messages and tool results are facts; an agent's own words are not. A step that contradicts a recorded or probed fact is a `block`; the finding quotes only the words that matter, never a secret, or says the search or the probe could not run.
 - Scope: a needed change with no row or planned commit, or a planned path that the change does not need.
 - Edge cases: an input the plan does not name that the code will meet.
 - Decisions: a choice the plan makes that is the operator's and has no answer recorded.
