@@ -13,13 +13,19 @@
   },
   "include": [
     "plugins/*/engine/*.ts",
+    "plugins/*/native/*.ts",
     "plugins/*/cli/*.ts",
     "plugins/whetstone/hooks/claim-check*.ts",
+    "plugins/whetstone/hooks/skill-lint.ts",
     "plugins/whetstone/hooks/text.ts",
     "plugins/*/skills/*/scripts/*.ts",
     "plugins/whetstone/scripts/*.ts",
     "plugins/*/tests/test_*.ts",
+    "plugins/*/tests/*.contract.ts",
     "plugins/dossier/tests/setup.ts",
+    "tools/package-native.ts",
+    "tools/native/*.ts",
+    "tools/test_native.ts",
     "vitest.config.ts"
   ]
 }
