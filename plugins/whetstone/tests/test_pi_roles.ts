@@ -145,6 +145,35 @@ test('Pi verifies each batch in a fresh child, with no review state or notes gra
   )
 })
 
+test('Pi distinguishes missing scout evidence from a missing ruling and preserves the first cited source', async () => {
+  let scouts = 0
+  const grounded: string[] = []
+  const { ctx, registered } = fixture((_, mission) => {
+    if (mission.includes('Search angle:')) {
+      if (++scouts === 1) throw new Error('provider unavailable')
+      if (scouts === 2) return JSON.stringify({ claims: [], gaps: ['old defaults'] })
+      const row = { claim: 'Changed default', source: `source-${scouts}`, primary: true, date: '' }
+      return JSON.stringify({ claims: [row] })
+    }
+    grounded.push(mission)
+    return JSON.stringify({ verdicts: [] })
+  })
+  const tool = registered.get('whetstone_verify_claims')
+  assert.ok(tool)
+  const run = (args: object) => tool.execute('check', args, undefined, undefined, ctx)
+  assert.equal((await run({})).isError, true)
+  const empty = await run({ question: 'Which default?' })
+  assert.equal(empty.isError, true)
+  assert.deepEqual(JSON.parse(empty.content[0].text ?? '').gaps, ['old defaults'])
+  assert.deepEqual(grounded, [])
+  const result = await run({ question: 'Which default?' })
+  assert.equal(result.isError, false)
+  assert.deepEqual(JSON.parse(result.content[0].text ?? '').tally, { UNRULED: 1 })
+  assert.equal(grounded.length, 1)
+  assert.match(grounded[0], /SOURCE: source-3/)
+  assert.doesNotMatch(grounded[0], /source-4/)
+})
+
 test('Pi excludes inactive web tools, withholds unassigned writes and propagates nested refusals to the child', async () => {
   const { ctx, call, active } = fixture(async (options, mission) => {
     const names = options.initialState.tools.map(({ name }) => name)

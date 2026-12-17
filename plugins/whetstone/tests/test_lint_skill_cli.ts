@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
+import { lintSkill } from '../skills/skill-smith/scripts/lint-skill.ts'
 
 const CLI = join(import.meta.dirname, '..', 'skills', 'skill-smith', 'scripts', 'lint-skill-cli.ts')
 const SKILL = '---\nname: foo\ndescription: Use when a test needs a skill.\n---\n# foo\n\nSee [deep](reference/a/deep.md).\n'
@@ -11,6 +12,13 @@ const SKILL = '---\nname: foo\ndescription: Use when a test needs a skill.\n---\
 function lint(cwd: string, ...args: string[]) {
   return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' })
 }
+
+test('a packaged skill reports deep references without treating generated caches as references', () => {
+  const paths = ['SKILL.md', 'reference/a.md', 'reference/a/deep.md', 'scripts/__pycache__/x.pyc', 'scripts/.cache/sub/file']
+  const warnings = lintSkill(SKILL, 'foo', paths)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /WARN foo: reference nested too deep \(reference\/a\/deep\.md\)/)
+})
 
 test('walks a real skill tree without following a symlinked directory', () => {
   const root = mkdtempSync(join(tmpdir(), 'lint-skill-'))

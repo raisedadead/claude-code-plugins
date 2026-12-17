@@ -31,7 +31,7 @@ test('a missing scout and malformed rows do not discard another scout’s eviden
   const logs: string[] = []
   const missions: string[] = []
   const result = await verify(
-    { question: 'Which default changed?' },
+    'Which default changed?',
     async (role, mission) => {
       missions.push(mission)
       if (missions.length === 1) return ''
