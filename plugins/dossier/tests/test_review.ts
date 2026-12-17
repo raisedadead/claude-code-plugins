@@ -39,8 +39,7 @@ test('a pack for another review agent starts from the last record of that agent'
   const cwd = repo()
   sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
   recordReview(cwd, 'PASS', { agent: 'reviewer' })
-  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
-  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'security-reviewer').out), /\+one/)
+  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/, 'the same tree gets a full review')
   recordReview(cwd, 'PASS', { agent: 'security-reviewer' })
   sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
   const next = file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'security-reviewer').out)
@@ -54,12 +53,32 @@ test('a record from a whetstone helper counts for its role, and one from another
   const cwd = repo()
   sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
   recordReview(cwd, 'PASS', { agent: 'other:reviewer' })
+  sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
   assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
   recordReview(cwd, 'PASS', { agent: 'whetstone:reviewer' })
-  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
   recordReview(cwd, 'PASS', { agent: 'whetstone:security-reviewer' })
+  sh(cwd, 'echo three > src/three.ts && git add . && git commit -qm "feat: three"')
+  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
   assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'security-reviewer').out), /\+one/)
   assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'whetstone:security-reviewer').out), /\+one/)
+})
+
+test('a stale or foreign REVIEWED target cannot advance the dossier; a matching short head can', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  sh(cwd, 'git switch -qc demo')
+  const findings = join(dirname(path), 'review.md')
+  const previous = sh(cwd, 'git rev-parse HEAD')
+  sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
+  const current = sh(cwd, 'git rev-parse --short HEAD')
+  for (const target of [`${cwd} demo main..${previous}`, `${cwd} other main..${current}`, `${dirname(cwd)} demo main..${current}`]) {
+    file(findings, `REVIEWED: ${target}\nVERDICT: PASS\n`)
+    assert.match(ds(cwd, 'record', 'review', findings).err, /get a fresh review/)
+    assert.match(file(path), /^state: plan$/m)
+  }
+  file(findings, `REVIEWED: ${dirname(cwd)} other main..${previous}\nREVIEWED: ${cwd} demo main..${current}\nVERDICT: PASS\n`)
+  assert.equal(ds(cwd, 'record', 'review', findings).code, 0)
+  assert.match(file(path), /^state: ship$/m)
 })
 
 test('help lists every command and an unknown command fails', () => {

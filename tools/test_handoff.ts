@@ -140,8 +140,12 @@ test('omp, Pi and Claude share a linked worktree but only the rig supplies revie
   const record = { time: '2026-12-15 12:00', agent: 'whetstone:reviewer', branch: 'greeting', base: 'main', head, tree, patch: '', verdict: 'PASS', findings }
   writeFileSync(reviews, `${JSON.stringify(record)}\n`)
   assert.match(pi('turn'), /ds shape folds 1 fixup!/)
-  // The previous session's tree matches. Only a full pack includes the work again.
-  assert.doesNotMatch(read(claude('pack', 'review')), /^\+Hello$/m)
+  // The previous session's tree matches. A new reviewer still gets the change and an unwritten target.
+  const fresh = read(claude('pack', 'review'))
+  assert.match(fresh, /^\+Hello$/m)
+  const target = /^Write your findings to this file: (.+)$/m.exec(fresh)?.[1]
+  assert.ok(target && target !== findings && !existsSync(target))
+  assert.equal(read(findings), `${evidence}VERDICT: PASS`)
   assert.match(read(claude('pack', 'review', '--full')), /^\+Hello$/m)
   claude('shape')
   const tip = git('rev-parse', 'HEAD')

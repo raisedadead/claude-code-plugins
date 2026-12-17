@@ -1,4 +1,4 @@
-import { existsSync, renameSync } from 'node:fs'
+import { existsSync, realpathSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   changedPaths,
@@ -66,17 +66,18 @@ export function cmdPackReview(cwd: string, args: Args): string {
   const base = baseOf(cwd, args, dossier)
   const branch = currentBranch(tree)
   const from = mergeBase(tree, base)
-  if (from === git(tree, 'rev-parse', 'HEAD'))
-    throw new Refusal(`nothing to review: ${branch || 'HEAD'} has no commit past ${base}. Run ds pack review in the worktree of the branch`)
+  const head = git(tree, 'rev-parse', 'HEAD')
+  if (from === head) throw new Refusal(`nothing to review: ${branch || 'HEAD'} has no commit past ${base}. Run ds pack review in the worktree of the branch`)
   const agent = flag(args, 'agent') ?? REVIEWER
-  const last = reviews(tree)
-    .filter((r) => sameBranch(r.branch, branch) && reviewedBy(r, agent))
-    .pop()
-  const since = !args.flags.full && last && gitTry(tree, 'cat-file', '-e', last.tree).code === 0 ? last.tree : undefined
-  const diff = git(tree, 'diff', since ?? from, 'HEAD')
-  const reviewed = `REVIEWED: ${tree} ${branch} ${base}..${git(tree, 'rev-parse', 'HEAD')}`
+  const last = args.flags.full ? undefined : reviews(tree).findLast((r) => sameBranch(r.branch, branch) && reviewedBy(r, agent))
+  // History survives a session change. Never substitute an empty incremental diff for a fresh review.
+  const since = last && last.tree !== treeOf(tree, head) && gitTry(tree, 'cat-file', '-e', last.tree).code === 0 ? last.tree : undefined
+  const diff = git(tree, 'diff', since ?? from, head)
+  const reviewed = `REVIEWED: ${tree} ${branch} ${base}..${head}`
   const out = dossier ? join(dossier.dir, 'pack-review.md') : join(scratch(ledgerRoot(cwd)), 'tmp', `pack-review-${branch.replace(/\//g, '-')}.md`)
-  const findings = join(dirname(out), `${role(agent).replace(/[^\w-]/g, '-')}-${git(tree, 'rev-parse', '--short=7', 'HEAD')}.md`)
+  const stem = join(dirname(out), `${role(agent).replace(/[^\w-]/g, '-')}-${git(tree, 'rev-parse', '--short=7', head)}`)
+  let findings = `${stem}.md`
+  for (let attempt = 2; existsSync(findings); attempt++) findings = `${stem}-${attempt}.md`
   const parts = [`# Review pack: ${branch}`, '', `Write your findings to this file: ${findings}`, 'Copy the next line into it as it is.', '', reviewed, '']
   parts.push('End the file with one line: VERDICT: PASS or VERDICT: CHANGES.', '')
   if (dossier) {
@@ -103,9 +104,25 @@ export function cmdRecordReview(cwd: string, args: Args): string {
   const path = args._[0]
   if (!path || !existsSync(path)) throw new Refusal('usage: ds record review <findings file>', 2)
   const dossier = optionalDossier(cwd, args)
-  const verdict = checkedVerdict(read(path), REVIEW_LABELS)
+  const findings = read(path)
+  const verdict = checkedVerdict(findings, REVIEW_LABELS)
+  const targeted = /^REVIEWED:/m.test(findings)
+  const tree = targeted || dossier ? workTree(cwd) : cwd
+  if (targeted) {
+    const branch = currentBranch(tree)
+    const head = git(tree, 'rev-parse', 'HEAD')
+    let matched = false
+    for (const [, repo, name, sha] of findings.matchAll(/^REVIEWED: (\/.+) (\S+) \S+\.\.([0-9a-f]{7,64})\s*$/gm)) {
+      if (name !== branch || !head.startsWith(sha)) continue
+      if (repo === tree || (existsSync(repo) && realpathSync(repo) === tree)) {
+        matched = true
+        break
+      }
+    }
+    if (!matched) throw new Refusal(`no REVIEWED: line matches ${tree} ${branch} at ${head}; run ds pack review --full and get a fresh review`)
+  }
   if (dossier) {
-    log(dossier, `record review ${verdict} ${treeOf(workTree(cwd)).slice(0, 12)} ${path}`)
+    log(dossier, `record review ${verdict} ${treeOf(tree).slice(0, 12)} ${path}`)
     if (verdict === 'PASS') write(dossier.file, setHeader(read(dossier.file), 'state', 'ship'))
   }
   if (verdict === 'CHANGES') throw new Refusal(`REVIEW: CHANGES; turn the accepted findings into rows: ${path}`)
