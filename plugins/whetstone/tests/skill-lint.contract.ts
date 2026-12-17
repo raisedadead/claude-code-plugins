@@ -30,6 +30,35 @@ export const skillLintCases: LintCase[] = [
     reads: [tidy, tidy, tidy],
   },
   {
+    name: 'a folded or quoted description keeps literal punctuation; an unquoted colon-space is a YAML error',
+    entries: ['tidy'],
+    steps: [
+      {
+        operation: 'write',
+        path: tidy,
+        files: { [tidy]: skill('tidy', 'Use when given this: file') },
+        finding: 'FAIL tidy: frontmatter value is not YAML-safe',
+      },
+      { operation: 'edit', path: tidy, files: { [tidy]: skill('tidy', "'Use when given this: file'") }, finding: null },
+      { operation: 'edit', path: tidy, files: { [tidy]: skill('tidy', '>-\n  Use when given\n  this: file\nargument-hint: file') }, finding: null },
+    ],
+  },
+  {
+    name: 'a renamed skill warns about an invalid name, then distinguishes first-person prose from user quotes',
+    entries: ['tidy'],
+    steps: [
+      { operation: 'write', path: tidy, files: { [tidy]: skill('Old_Name', 'Use when asked.') }, finding: 'breaks the kebab charset' },
+      {
+        operation: 'edit',
+        path: tidy,
+        files: { [tidy]: skill('tidy', 'I tidy files. Use when asked.') },
+        finding: 'WARN tidy: description reads first-person',
+      },
+      { operation: 'edit', path: tidy, files: { [tidy]: skill('tidy', 'Use when the user says "I need a tidy folder".') }, finding: null },
+      { operation: 'edit', path: tidy, files: { [tidy]: '---\nname: tidy\n---\n' }, finding: 'FAIL tidy: frontmatter has no description' },
+    ],
+  },
+  {
     name: 'a folder that cannot be listed still lints the file and keeps prior context',
     entries: 'EACCES',
     priorContext: 'bug nag',
