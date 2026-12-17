@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { checkCall, getRole } from '../plugins/whetstone/native/roles.ts'
 
 const title = 'feat: add greeting'
 const plan = `# greeting
@@ -121,6 +122,9 @@ test('omp, Pi and Claude share a linked worktree but only the rig supplies revie
   const reviewed = `REVIEWED: ${work} greeting main..${head}`
   assert.ok(pack.includes(`Write your findings to this file: ${findings}\n`))
   assert.ok(pack.includes(reviewed))
+  const probe = /git diff --no-ext-diff .+$/m.exec(pack)?.[0]
+  checkCall(getRole('whetstone:reviewer'), 'bash', { command: probe })
+  assert.match(run(work, 'sh', '-c', probe ?? 'false'), /^\+Hello$/m, 'the native reviewer may run the diff that the pack prints')
   assert.match(pack, /^\+Hello$/m)
   const evidence = `greeting.txt:1: minor: check punctuation.\n${reviewed}\n`
   writeFileSync(findings, `${evidence}VERDICT: CHANGES\n`)
@@ -140,7 +144,11 @@ test('omp, Pi and Claude share a linked worktree but only the rig supplies revie
   const record = { time: '2026-12-15 12:00', agent: 'whetstone:reviewer', branch: 'greeting', base: 'main', head, tree, patch: '', verdict: 'PASS', findings }
   writeFileSync(reviews, `${JSON.stringify(record)}\n`)
   assert.match(pi('turn'), /ds shape folds 1 fixup!/)
-  assert.match(read(claude('pack', 'review')), /^\+Hello$/m, 'a saved PASS does not empty the next pack')
+  const fresh = read(claude('pack', 'review'))
+  assert.match(fresh, /^\+Hello$/m, 'a saved PASS does not empty the next pack')
+  const target = /^Write your findings to this file: (.+)$/m.exec(fresh)?.[1]
+  assert.ok(target && target !== findings && !existsSync(target))
+  assert.equal(read(findings), `${evidence}VERDICT: PASS`)
   claude('shape')
   const tip = git('rev-parse', 'HEAD')
   assert.notEqual(tip, head)

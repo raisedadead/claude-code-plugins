@@ -319,7 +319,7 @@ export function checkedVerdict(findings: string, labels: { all: readonly string[
   const computed = hits ? 'CHANGES' : 'PASS'
   if (computed === written) return written
   throw new Refusal(
-    `the findings file says VERDICT: ${written}, but its finding lines say ${computed} (${hits} ${labels.changes.join(' or ')} line${hits === 1 ? '' : 's'}). Resume the same agent once with SendMessage to correct its VERDICT line, then record again; a second mismatch goes to the operator`,
+    `the findings file says VERDICT: ${written}, but its finding lines say ${computed} (${hits} ${labels.changes.join(' or ')} line${hits === 1 ? '' : 's'}). Resume the same agent once to correct its VERDICT line, then record again; a second mismatch goes to the operator`,
     2,
   )
 }

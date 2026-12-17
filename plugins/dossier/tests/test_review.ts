@@ -40,6 +40,7 @@ test('a pack for any review agent holds the diff from the merge base, whatever r
   sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
 
   for (const agent of ['reviewer', 'security-reviewer', 'whetstone:reviewer', 'other:reviewer']) recordReview(cwd, 'PASS', { agent })
+  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/, 'the same tree gets a full review')
   sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
 
   for (const agent of ['reviewer', 'security-reviewer', 'whetstone:security-reviewer', 'other:reviewer']) {
@@ -56,6 +57,17 @@ test('a pack names the branch and the head SHA, so the reviewer can compute the 
   const pack = file(ds(cwd, 'pack', 'review', '--base', 'main').out)
   const head = sh(cwd, 'git rev-parse HEAD')
   assert.match(pack, new RegExp(`diff main\\.\\.\\.${head}`))
+  assert.ok(pack.includes(`git diff --no-ext-diff --no-textconv ${sh(cwd, 'git merge-base main HEAD')}..${head}\n`))
+})
+
+test('pack review refuses a detached HEAD, whose REVIEWED line would name no branch', () => {
+  const cwd = repo()
+  sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one" && git switch -q --detach')
+  const refused = ds(cwd, 'pack', 'review', '--base', 'main')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /HEAD is detached: run git switch <branch>, then ds pack review/)
+  sh(cwd, 'git switch -q topic')
+  assert.equal(ds(cwd, 'pack', 'review', '--base', 'main').code, 0)
 })
 
 test('record: a file with two REVIEWED lines takes the one final VERDICT, CHANGES when either repo has a major', () => {
@@ -68,6 +80,31 @@ test('record: a file with two REVIEWED lines takes the one final VERDICT, CHANGE
   assert.equal(review(`/r2/a.ts:1: major: it breaks. Fix.\n${reviewed}VERDICT: CHANGES\n`).code, 1, 'a major in the second repo')
   assert.equal(review(`/r1/a.ts:1: major: it breaks. Fix.\n${reviewed}VERDICT: PASS\n`).code, 2, 'a final PASS over a major')
   assert.equal(review(`/r1/a.ts:1: minor: a nit. Fix.\n${reviewed}VERDICT: PASS\n`).code, 0)
+})
+
+test('a PASS that names this worktree needs a commit with the tree of HEAD; CHANGES and other worktrees need none', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  sh(cwd, 'git switch -qc demo')
+  const findings = join(dirname(path), 'review.md')
+  const previous = sh(cwd, 'git rev-parse HEAD')
+  sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
+  const current = sh(cwd, 'git rev-parse --short HEAD')
+  const foreign = `REVIEWED: ${dirname(cwd)} other main..${previous}\n`
+  const review = (text: string) => (file(findings, text), ds(cwd, 'record', 'review', findings))
+  for (const sha of [previous, 'abc1234abc1234', 'HEAD']) {
+    assert.match(review(`${foreign}REVIEWED: ${cwd} demo main..${sha}\nVERDICT: PASS\n`).err, /get a fresh review/)
+    assert.match(file(path), /^state: plan$/m)
+  }
+  const stale = `REVIEWED: ${cwd} demo main..${previous}\n`
+  assert.match(review(`src/two.ts:1: major: it breaks. Fix.\n${stale}VERDICT: CHANGES\n`).err, /REVIEW: CHANGES/)
+  assert.match(file(join(dirname(path), 'worklog.md')), /record review CHANGES /)
+  sh(cwd, 'git commit -q --amend -m "feat: two, shaped"')
+  for (const lines of [foreign, `${stale}REVIEWED: ${cwd} demo main..${current}\n`]) {
+    file(path, file(path).replace(/^state: ship$/m, 'state: plan'))
+    assert.equal(review(`${lines}VERDICT: PASS\n`).code, 0)
+    assert.match(file(path), /^state: ship$/m)
+  }
 })
 
 test('help lists every command and an unknown command fails', () => {
