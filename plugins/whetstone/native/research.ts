@@ -77,7 +77,8 @@ export async function verify(
     try {
       const answer = await dispatch(agentType, `${mission}\n\n${format}`)
       signal?.throwIfAborted()
-      reply = JSON.parse(answer)
+      const fenced = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(answer.trim())
+      reply = JSON.parse(fenced?.[1] ?? answer)
     } catch (failure) {
       signal?.throwIfAborted()
       log(`${label} failed: ${failure instanceof Error ? failure.message : String(failure)}`)
