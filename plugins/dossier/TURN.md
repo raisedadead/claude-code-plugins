@@ -2,6 +2,8 @@
 
 Each turn of `/dossier:plan`, `/dossier:build` and `/dossier:ship` ends here.
 
+A refusal, missing rig capability or unresolved landing takes precedence over `turn: go`. End on the requested handoff or refusal instead of starting the same step again. A turn decision is not permission to land or delete worktrees.
+
 1. Run `ds turn`, with `--auto` in a `--auto` turn. Print none of its lines.
 2. A turn that ends on a Decide card, or that `ds turn` ends with `decide:`, ends on that card. It starts no step and prints no other card.
 3. On `turn: go`, start the step on the `next:` line, or the `/dossier:close` step on the `close:` line when there is no `next:` line, unless one of these holds: the last `ds` command before `ds turn` exited 1 or 2; the last run in this turn of a `ds` command exited 3 (except the first `ds ci` exit 3 of a branch tip for a run that has not ended); the step's helper or background command still runs; without `--auto`, the turn built a row.

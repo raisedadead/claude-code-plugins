@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Review the dossier branch once, fold the fixup commits into the planned commits, land the branch with no further ask, then watch CI. Invoke when the user says "ds:ship", "ship the dossier", or when ds next exits 4.
+description: Review the dossier branch, fold fixups, land through the rig and watch CI. Without the rig, hand off after review. Invoke when the user says "ds:ship", "ship the dossier", or when ds next exits 4.
 ---
 
 # ds:ship
@@ -11,15 +11,15 @@ Run each `ds` command below in the dossier worktree, as `cd <worktree path> && d
    - Pick the `done` agent row whose planned commit's paths hold the fix. `git branch -r --contains <sha of that planned commit>` must print nothing.
    - Run `ds mission <row>`. Fix the check in the dossier worktree, only in the paths the mission names, and commit with its `fixup!` command. Run `ds verify <row>`, then `ds check` again.
    - End the turn as `TURN.md` says, with a Do card that names each failed check, only when no `done` agent row's paths hold the fix, its planned commit is pushed, or `ds check` fails again after your fix.
-2. `ds pack review` writes the review pack. Spawn one `whetstone:reviewer` agent with the repo path, the branch, the base, the head SHA and the pack path; it computes the diff itself and treats the pack as context. It writes the findings file that the pack names, which holds a `REVIEWED:` line and ends with one `VERDICT: PASS` or `VERDICT: CHANGES` line. When the kernel orders a second review agent for the change, run `ds pack review --agent <its type>` for that agent: the pack names that agent's findings file.
-3. `ds record review <findings>`. It computes the verdict from the `blocker` and `major` lines and logs it in the worklog. On PASS it sets `state: ship`. The rig's hook writes the review record from the reviewer's reply when the reviewer ends.
+2. `ds pack review` writes the review pack. Another session's record is history, not a review of this session's work. Spawn one `whetstone:reviewer` agent with the repo path, the branch, the base, the head SHA and the pack path; it computes the diff itself and treats the pack as context. It writes the findings file that the pack names, which holds a `REVIEWED:` line and ends with one `VERDICT: PASS` or `VERDICT: CHANGES` line. If the rig requires a second role, repeat with `ds pack review --agent whetstone:security-reviewer`: the pack names that agent's findings file. Finish each review before writing the next pack.
+3. For each role, check that this run wrote the assigned file for the pack's `REVIEWED:` line. A stale file or missing reply is not a result. Run `ds record review <findings>`. It computes the verdict from the `blocker` and `major` lines and logs it. PASS sets `state: ship`. Only the rig can remember the reviewer's reply for landing.
    - Exit 2 with `the findings file says VERDICT:`: the reviewer's `VERDICT:` line disagrees with its finding lines. Resume the same reviewer once with SendMessage to correct that line, then record again. A second mismatch goes to the operator. Any other exit 2 is a usage error: fix the command.
    - On CHANGES: add one row per accepted finding with `ds add`, plan its commit, run the plan step that `ds handoff` names, build it with `/dossier:build`, and come back to step 1.
-4. Run `ds shape`. It folds each `fixup!` commit into its planned commit. It refuses if the files would change.
-5. Land the branch the way the kernel names for this repo. `ds ship-args` prints the worktree path, the branch, the base and the PR title.
-   - A repo that gets a pull request: pass the four values to the ship tool with no further ask. The prompt of the tool is the operator's part. The tool can rename a `cc-` branch; `ds` follows the new name.
-   - Any other repo: a fast-forward merge of the branch into the base in the main checkout, then the push of the base that the kernel allows.
-6. After the push, run `ds ci` in the background. It waits for the CI runs of the branch tip, pushed on the branch or on the base. For a branch on a fork, it reads the runs in the parent repository too.
+4. Without the rig's review hook and landing tools, stop here even on PASS. Give the operator `ds path`, `ds ship-args`, `git rev-parse HEAD`, and the findings paths and verdicts. Ask the rig session to check the worktree and head and resume at step 1 with its own review. Do not copy review records or loop back into ship on `turn: go`.
+5. In the rig, after all required reviews pass, run `ds shape`. It folds each `fixup!` into its planned commit. Stop on a refusal. Read `ds ship-args` again. Check the worktree, branch and base against the intended target.
+   - Use `mcp__rig__land` with `repo`, `branch`, `title` for the rig's normal landing base. When the kernel calls for the explicit PR route, give `mcp__rig__ship` all four fields, including `base`. Call the tool with no further ask; the tool prompt is the operator's part. Stop on denial. Never substitute a shell push or merge.
+   - Follow the actual result, not the tool name. If it says `Next: ci-wait`, run that command from the main checkout for the exact pushed SHA, even on a cleanup failure. The worktree and branch may already be gone. Do not push twice. On a partial failure or anything but `OK:` or `NONE:`, stop with the reason and next action. Otherwise end the turn from the main checkout with the dossier selected explicitly. Skip step 6.
+6. For a successful PR push, use the branch name the tool returns. Run `ds ci` in the background. It waits for the CI runs of the branch tip and checks the parent repository too for a fork.
    - Exit 0 (`CI: OK` or `CI: NONE`): end the turn as `TURN.md` says.
    - Exit 1: add one row per failed run with `ds add`, plan its commit, run the plan step that `ds handoff` names, and build it with `/dossier:build`. The fix is a new planned commit.
    - Exit 2: report its error line.
