@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import type { default as register, Handler, Host } from './native/index.ts'
@@ -11,14 +11,14 @@ import type { Handler as LintHandler } from '../plugins/whetstone/native/lint.ts
 import type { Runner } from '../plugins/dossier/native/triage.ts'
 
 const builder = join(import.meta.dirname, 'package-native.ts')
-const args = '--topic "a b" $1 $& β\n/another-command'
+const args = '--topic "a b" $1 $& β `../../runtime/TURN.md` ds path\n/another-command'
 
 for (const host of ['omp', 'pi']) {
   for (const plugin of ['dossier', 'whetstone']) {
     test(`${host}: ${plugin} works from a renamed directory outside the checkout`, async (t) => {
-      const root = mkdtempSync(join(tmpdir(), 'native-'))
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'native-')))
       t.after(() => rmSync(root, { recursive: true, force: true }))
-      const dir = join(root, 'moved package')
+      const dir = join(root, `moved package '$(printf wrong) "$& #1`)
       const work = join(root, 'work tree')
       mkdirSync(work)
       const run = (command: string, ...argv: string[]) => execFileSync(command, argv, { cwd: work, encoding: 'utf8' }).trim()
@@ -70,6 +70,24 @@ for (const host of ['omp', 'pi']) {
       assert.equal(messages[0].delivery, 'followUp')
       assert.equal(messages[1].delivery, undefined)
       assert.ok(!messages[1].text.includes(args))
+      const prompt = async (name: string) => {
+        const handler = handlers.get(name)
+        assert.ok(handler)
+        await handler('', { isIdle: () => true })
+        return messages.at(-1)!.text
+      }
+      const bin = join(dir, 'runtime/bin')
+      const executable = (text: string) => {
+        const token = text.match(/'[^`\n]+?\/runtime\/bin\/[\w-]+'/)
+        assert.ok(token)
+        return run('sh', '-c', `printf %s ${token[0]}`)
+      }
+      const bundled = plugin === 'dossier' ? 'ds' : 'lint-skill'
+      const folder = plugin === 'dossier' ? skill : join(dir, 'skills/whetstone-skill-smith')
+      const body = plugin === 'dossier' ? messages[1].text : await prompt('whetstone:skill-smith')
+      assert.equal(executable(body), join(bin, bundled))
+      assert.equal(resolve(folder, executable(readFileSync(join(folder, 'SKILL.md'), 'utf8'))), join(bin, bundled))
+      const research = plugin === 'whetstone' && host === 'omp' ? await prompt('whetstone:research-report') : ''
       if (host === 'pi') {
         for (const mode of ['print', 'json']) {
           handlers.clear()
@@ -83,8 +101,10 @@ for (const host of ['omp', 'pi']) {
           assert.equal(handlers.has(command), false, 'registered commands consume the input before transformation')
         }
       }
-      const bin = join(dir, 'runtime/bin')
       if (plugin === 'dossier') {
+        const turn = body.match(/`([^`\n]+\/TURN\.md)`/)
+        assert.ok(turn)
+        assert.equal(turn[1], realpathSync(join(dir, 'runtime/TURN.md')))
         run('git', 'init', '-q', '-b', 'main')
         const env = {
           ...process.env,
@@ -124,6 +144,10 @@ for (const host of ['omp', 'pi']) {
         const result = await handle({ toolName: 'write', input: { path: file }, details: { resolvedPath: file }, isError: false, content: [] }, { cwd: work })
         assert.match(result?.content.at(-1)?.text ?? '', /FAIL tidy: description has no/)
         assert.match(run(join(bin, 'claim-check'), file), /CLAIMS: CLEAN/)
+        const reference = join(dir, 'skills/whetstone-research-report/reference')
+        const core = readFileSync(join(reference, 'report-core.md'), 'utf8')
+        const siblings = Array.from(core.matchAll(/\]\((\.\.\/\.\.\/[^)#]+\/SKILL\.md)/g), ([, link]) => realpathSync(join(reference, link)))
+        assert.deepEqual(new Set(siblings), new Set([join(dir, 'skills/whetstone-html-report/SKILL.md')]))
         const { verify } = await loadEntry('runtime/native/research.ts')
         const input = { claims: [{ claim: 'A', source: 'facts.txt:1' }] }
         const asked: string[] = []
@@ -131,12 +155,16 @@ for (const host of ['omp', 'pi']) {
           asked.push(role)
           throw new Error('No provider')
         }
+        const verifyOmp = async () => {
+          const specifier = research.match(/import\(("[^"]+")\)/)
+          assert.ok(specifier)
+          const { verifyClaims } = await import(JSON.parse(specifier[1]))
+          return verifyClaims((_mission: string, { agent }: { agent: string }) => refused(agent), input, t.diagnostic.bind(t))
+        }
         const report =
           host === 'pi'
             ? await verify((await loadEntry('runtime/workflows/verify-claims.js')).default, input, refused, t.diagnostic.bind(t))
-            : await (
-                await loadEntry('runtime/native/omp-run.ts')
-              ).verifyClaims((_mission: string, { agent }: { agent: string }) => refused(agent), input, t.diagnostic.bind(t))
+            : await verifyOmp()
         assert.deepEqual(asked, [host === 'pi' ? 'whetstone:whetstone-grounder' : 'whetstone-grounder'])
         assert.deepEqual(report.tally, { UNRULED: 1 })
       }

@@ -24,7 +24,7 @@ function delegation(body: string): string {
   const research =
     host === 'pi'
       ? 'Call whetstone_verify_claims with the workflow arguments.'
-      : `For verify-claims, use JS eval: import verifyClaims from the absolute path to \`${root}/native/omp-run.ts\` relative to this skill, then \`print(await verifyClaims(agent, args))\`.`
+      : `For verify-claims in JS eval, use the module’s absolute file URL: \`const { verifyClaims } = await import("${root}/native/omp-run.ts"); print(await verifyClaims(agent, args))\`.`
   const evidence = 'Create the evidence directory first. Check that the child wrote the requested file; a reply alone is not a file or rig approval.'
   return `\n${dispatch} ${evidence}${body.includes('whetstone:verify-claims') ? ` ${research}` : ''}`
 }
@@ -36,17 +36,26 @@ function nativeSkill(text: string, name: string): string {
     .slice(match[0].length)
     .trimStart()
     .replaceAll('`$ARGUMENTS`', 'the user’s arguments after the skill invocation')
+    .replaceAll(/"\$\{CLAUDE_PLUGIN_ROOT\}"\/bin\/([\w-]+)/g, `'${root}/bin/$1'`)
+    .replaceAll(/^([ \t]*(?:FLAKE_TEST_NAME=\S+ )?)(run-slice|flake-runner) /gm, `$1'${root}/bin/$2' `)
+    .replaceAll('`claim-check --stdin', `\`'${root}/bin/claim-check' --stdin`)
     .replaceAll('${CLAUDE_PLUGIN_ROOT}', root)
     .replaceAll('CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}" ', 'CLAUDE_PLUGIN_DATA= ')
     .replaceAll(/`\$\{CLAUDE_PLUGIN_DATA\}\/([\w-]+)`(?:, or into `[^`]+` when that variable is empty)?/g, '`${XDG_CACHE_HOME:-~/.cache}/whetstone/$1`')
     .replaceAll('`vendor/', `\`${root}/skills/${name}/vendor/`)
     .replaceAll('Claude routed it:', 'The host selected it automatically:')
     .replaceAll(' with SendMessage to correct', ' using the correction procedure above to correct')
-  const commands = plugin === 'dossier' ? '`ds`' : 'bundled commands such as `run-slice`'
-  const paths = `Resolve paths from this skill directory, not the project. Use absolute paths for ${commands} in \`${root}/bin/\`. Keep the task’s working directory.`
+  const paths =
+    'For /skill: or automatic use, resolve relative bundled paths against the host-provided directory of this SKILL.md, not the project. Use absolute paths, shell-quote executables and keep the task’s working directory.'
+  const commands =
+    plugin === 'dossier'
+      ? ` For every \`ds\` command here and in linked instructions, use \`'${root}/bin/ds'\` instead of the ds on PATH.`
+      : body.includes('`ds log`')
+        ? ' For optional `ds log`, use the executable from the installed dossier-build skill, never PATH.'
+        : ''
   const limits = 'If a required agent, workflow, permission or rig tool is unavailable, stop and name it. Do not substitute another role or grant approval.'
   const rig = plugin === 'dossier' && name === 'ship' ? '\nThis package has no rig review hook. Follow the handoff after review; do not land here.' : ''
-  return `---\nname: ${plugin}-${name}\ndescription: ${match[2]}\n---\n\n${paths}\n${limits}${delegation(body)}${rig}\n\n${body}`
+  return `---\nname: ${plugin}-${name}\ndescription: ${match[2]}\n---\n\n${paths}${commands}\n${limits}${delegation(body)}${rig}\n\n${body}`
 }
 
 function build(target: string): void {
@@ -96,6 +105,10 @@ function build(target: string): void {
       if (file === 'SKILL.md') writeFileSync(join(dest, file), nativeSkill(readFileSync(join(source, path), 'utf8'), name))
       else if (file === 'vendor' || file.startsWith('package') || (file === 'scripts' && name !== 'diagnose')) copy(path)
       else cpSync(join(source, path), join(dest, file), options)
+    }
+    if (name === 'research-report') {
+      const core = join(dest, 'reference/report-core.md')
+      writeFileSync(core, readFileSync(core, 'utf8').replaceAll('](../../html-report/', `](../../${plugin}-html-report/`))
     }
   }
   const resources = { extensions, ...(host === 'pi' && { skills: ['./skills'] }) }
