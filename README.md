@@ -13,6 +13,8 @@ whetstone works alone, in any repo. dossier is built for the author's own rig: i
 
 **Why it is built this way:** [ARCHITECTURE.md](./ARCHITECTURE.md) · **What we decided and rejected:** [RESEARCH.md](./RESEARCH.md)
 
+**Trying omp or Pi?** See [local installation](./PORTABILITY.md#try-one-package), [updates and rollback](./PORTABILITY.md#update-or-roll-back), [session changes](./PORTABILITY.md#what-changes-across-hosts) and [specialists](./PORTABILITY.md#who-runs-a-specialist). These experimental packages share the ledger and findings. [Landing stays with the rig](./PORTABILITY.md#why-can-a-passing-review-still-need-review).
+
 ## Install
 
 ```
@@ -21,7 +23,7 @@ whetstone works alone, in any repo. dossier is built for the author's own rig: i
 /plugin install whetstone@raisedadead-plugins
 ```
 
-Needs Claude Code 2.1.311 or later ([mods](https://code.claude.com/docs/en/plugins/mods/overview) arrived in 2.1.287; CI runs 2.1.311), `git`, `bash` and Node.js 22.18+ on `PATH`. Neither plugin needs Python. whetstone ships commands in `bin/`, which limits it to Claude Code — claude.ai and Cowork do not install a plugin with a `bin/` directory.
+Needs Claude Code 2.1.311 or later ([mods](https://code.claude.com/docs/en/plugins/mods/overview) arrived in 2.1.287; CI runs 2.1.311), `git`, `bash` and Node.js 22.18+ on `PATH`. Neither plugin needs Python. This marketplace install targets Claude Code: claude.ai and Cowork do not install Whetstone with its `bin/` directory.
 
 dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globally, or per clone with `echo .scratchpad/ >> .git/info/exclude`.
 
@@ -90,6 +92,7 @@ The checks that stop a step are `ds` commands, which exit 1 when the step before
 | Doc                                          | What is in it                                                                    |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
 | [ARCHITECTURE.md](./ARCHITECTURE.md)         | The tenet, priorities, enforcement map, testing standard, how this evolves, lineage |
+| [PORTABILITY.md](./PORTABILITY.md)           | Illustrated guide to host adapters, session pins, review evidence and close       |
 | [RESEARCH.md](./RESEARCH.md)                 | Decisions with rejected alternatives, facts with a recheck trigger, open strides |
 | [INSPIRATIONS.md](./INSPIRATIONS.md)         | Sources we borrow from, what we refused from each, and when we last looked       |
 | [FORMAT.md](./plugins/dossier/FORMAT.md)     | The dossier file shapes                                                          |

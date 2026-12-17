@@ -24,6 +24,16 @@ They are designed to be installed together and used together, and neither manife
 
 Composition depth, not fusion. Merging them has been proposed and rejected twice.
 
+## Host boundaries
+
+**Share the operation, not the host API.** A host adapter translates native events, supplies the plugin root and working directory, and returns context in the host’s format. Dossier’s startup operation takes a process runner. Whetstone’s lint reminder takes file reads and directory listings. Neither operation imports a host SDK.
+
+The rig owns permissions, independent review records and landing policy. A port must account for those separately from loading skills or running scripts. [The illustrated host guide](./PORTABILITY.md) traces the two hooks, pin transfer, review and close. [ADAPTERS.md](./plugins/dossier/ADAPTERS.md) lists the rig dependencies.
+
+**Translate lifecycle intent, not event names.** An in-place context reset keeps the session pin. Only an explicit clear that replaces the session carries a pin to the new ID. A fork or an ordinary new session is not a clear. Native reminders are session context or tool output, never permission decisions. [Host differences](./PORTABILITY.md#what-changes-across-hosts)
+
+**Share the mission, not the caller's transcript.** Whetstone’s role files own prompts and tool grants. The native adapters narrow those grants to available host tools and a named evidence file. The workflow owns batching and ruling order. A missing child or missing quote leaves a claim `UNRULED`; a quoted verdict remains model-judgment. [Dispatch and evidence](./PORTABILITY.md#who-runs-a-specialist)
+
 ## Ledger model
 
 One piece of work is one plan file: `.scratchpad/dossier/<date>-<slug>/DOSSIER.md`. The register of all work is `.scratchpad/OPEN-WORK.md`. It has one line for each dossier and each loose row. Every row has one shape and one ID, `O<N>`, from one counter shared across repos. The shapes are in [`plugins/dossier/FORMAT.md`](./plugins/dossier/FORMAT.md).
@@ -32,7 +42,7 @@ One piece of work is one plan file: `.scratchpad/dossier/<date>-<slug>/DOSSIER.m
 
 **The checker doubts, and the author rules.** A plan check is paid to find faults, so a finding is a claim with its proof, not an order. On `CHANGES` the author rules on each finding with a run or a `path:line`: a block is fixed or refused, a note is taken, made a row or dropped. `ds amend` exits 1 until each finding has a ruling, the lint is clean, the baseline of the new text is green, and the Goal and Scope are the checked ones; then it marks the plan checked, with no second model round. The branch review reads the findings and the rulings. A changed Goal or Scope is a new plan and gets a fresh check.
 
-**The review is tied to the tree.** The rig's hook writes the verdict with the tree hash and the patch ID in `$(git rev-parse --git-common-dir)/reviews.jsonl` when a reviewer ends. `ds` only reads it. Shaping rewrites the commits but not the files, so the review still holds after it.
+**History travels; authority does not.** `ds handoff` looks for a reviewer PASS for the branch and tree in `$(git rev-parse --git-common-dir)/reviews.jsonl`. Shaping preserves the tree. The rig separately checks its own session memory when a landing requires review; it does not import trust from that file. A new session starts with a full pack, even if the previous session reviewed the same tree. [Review and landing](./PORTABILITY.md#why-can-a-passing-review-still-need-review)
 
 **The plugin names the whetstone helpers and ships no agents.** The main session builds. The `whetstone:plan-checker`, `whetstone:reviewer` and `whetstone:gatherer` agents ship in whetstone with their tools. The operator's rig holds them to a read-only shell and scratch-only writes, and writes the review record (`plugins/dossier/ADAPTERS.md`).
 
@@ -85,7 +95,7 @@ Every gate ends in one of these signals. The enforcement column is the honesty t
 | surface             | signal                                                                                        | enforced by                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `whetstone-doubter` | `DOUBT: FAILURES` or `NO FAILURE FOUND`                                                       | model-judgment, parsed                                                       |
-| `ds record plan`, `ds record review` | `VERDICT: PASS` or `VERDICT: CHANGES` in the findings file; exit 0 on PASS, 1 on CHANGES, 2 when the line disagrees with the finding severities | the severity labels and the line are model-judgment, parsed; code computes the verdict from the labels and refuses a line that disagrees. `ds handoff` gates the ship on the rig's record of the reply's line, which `ds record review` only cross-checks |
+| `ds record plan`, `ds record review` | `VERDICT: PASS` or `VERDICT: CHANGES` in the findings file; exit 0 on PASS, 1 on CHANGES, 2 when the line disagrees with the finding severities | the severity labels are model-judgment; code computes the verdict from them. Neither command validates the reviewer's reply, creates a rig record or authorizes landing. |
 | `ds amend` | `PLAN: amended <hash>`; exit 1 on a finding with no ruling, a lint problem, a baseline that is not green, or a changed Goal or Scope | code — `cli/ds`; each ruling is model-judgment, and the branch review reads it |
 | `ds lint`, `ds check`, `ds verify`, `ds shape` | `LINT: OK`, `CHECK: OK`, `BASELINE: OK`, `VERIFY <id>: PASS`, `SHAPE: OK`; exit 1 otherwise | code — `cli/ds` |
 | subtraction pass    | `SUBTRACT: NOTHING TO CUT` or `SUBTRACT: <n> CUTS`                                            | model-judgment, parsed; it runs on the doubter's own `opus` |
@@ -150,6 +160,6 @@ The ledger format has the same gap: a wave's constraints and rejected options go
 - **No fusion.** The two plugins stay separable.
 - **No required adapters in whetstone.** It needs nothing from the operator's rig. What dossier expects from the rig is one list, `plugins/dossier/ADAPTERS.md`.
 - **No new operator verbs by default.** A skill must earn its place against the six that dossier has, one per stage: `plan`, `build`, `ship`, `close`, `backprop`, `verify` (D3).
-- **No cross-agent portability.** Claude Code only. Deferred deliberately, recorded as an open stride.
+- **No assumed host parity.** Claude Code is the supported distribution. A host needs its own working adapter and evidence before it joins that list (D78).
 - **No third-party plugin dependencies.** See adoption order.
 - **No version pinning.** The commit SHA is the version. See `RESEARCH.md`.
