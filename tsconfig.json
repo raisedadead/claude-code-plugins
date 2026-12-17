@@ -26,6 +26,8 @@
     "tools/package-native.ts",
     "tools/native/*.ts",
     "tools/test_native.ts",
+    "tools/test_handoff.ts",
+    "tools/smoke-native.ts",
     "vitest.config.ts"
   ]
 }
