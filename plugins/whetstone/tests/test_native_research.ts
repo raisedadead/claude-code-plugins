@@ -57,6 +57,21 @@ test('a missing scout and malformed rows do not discard another scout’s eviden
   }
 })
 
+test('a single fenced JSON reply is accepted, not a fragment embedded in prose or a second reply', async () => {
+  const json = JSON.stringify({ verdicts: [verdict] })
+  const block = '```json\r\n' + json + '\r\n```'
+  const replies = [block, `\`\`\`\n${json}\n\`\`\``, `Example:\n${block}`, `${block}\n${block}`]
+  const result = await verify(
+    { claims: replies.map((_, i) => ({ ...claim, claim: `entry ${i}` })), batch: 1 },
+    async () => replies.shift() ?? '',
+    () => undefined,
+  )
+  assert.deepEqual(
+    result.claims?.map((row) => row.verdict),
+    ['CONFIRMED', 'CONFIRMED', 'UNRULED', 'UNRULED'],
+  )
+})
+
 test('an unknown id, non-string quote, invented verdict or absent explanation cannot rule a claim', async () => {
   const verdicts = [
     null,
