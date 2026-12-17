@@ -62,6 +62,8 @@ Dossier’s `runtime/bin/ds` prefixes the shell’s `PI_SESSION_ID` with `omp-` 
 
 `node --test tools/test_native.ts tools/test_handoff.ts` exercises [moved packages](./tools/test_native.ts) and [one shared worktree](./tools/test_handoff.ts) without a model. It does not launch a host or approve a landing.
 
+To check the installed host itself, run `node tools/smoke-native.ts omp` or `node tools/smoke-native.ts pi`. The [offline smoke test](./tools/smoke-native.ts) uses disposable profiles and scripted replies on loopback. It exercises a namespaced command and a specialist reading a real file. It does not test model quality, production permissions or landing.
+
 ## Update or roll back
 
 Keep the previous directory until you have checked the replacement in a new process. Build into a fresh directory. Do not overwrite a linked package or load both copies. These commands change the selected profile.
@@ -188,7 +190,7 @@ flowchart TB
 ```
 
 - **omp:** in JS `eval`, import the named `verifyClaims` export from the package’s `runtime/native/omp-run.ts`. Call `print(await verifyClaims(agent, args))`. The [runner](./plugins/whetstone/native/omp-run.ts) uses the kernel’s own `agent()` and waits for each child.
-- **Pi:** call `whetstone_verify_claims` with the same arguments. Pi needs an active `web_fetch` tool for URL rulings; a missing fetch tool does not discard local rulings in the same batch.
+- **Pi:** call `whetstone_verify_claims` with the same arguments. Without an active `web_fetch` tool, the adapter marks sources containing `http://` or `https://` as `UNRULED` and keeps local rulings in the batch. Use explicit URLs: a bare domain or publication title does not identify how the source was accessed.
 - **Example arguments:** `{"question":"Which default changed?","claims":[{"claim":"Retries default to two","source":"config.ts:18"}],"batch":5}`. Omit `claims` to gather first.
 
 A valid quote is required, not proof the quote is accurate. Verification is model-judgment. Keep the probes, notes and `grounding.md` required by [research-report](./plugins/whetstone/skills/research-report/SKILL.md). Correct anything other than `CONFIRMED` from its source or label it `UNVERIFIED:`. The adapter does not install deep-research, an advisor or a web provider.
@@ -212,8 +214,8 @@ flowchart TB
     M --> L[Rig review check]
 ```
 
-- **Findings:** `VERDICT: PASS` is model-judgment. [Record review](./plugins/dossier/cli/ship.ts) checks the severity labels. On a mismatch (exit 2), ask the same reviewer to correct it once. CHANGES (exit 1) goes back to the plan.
-- **History:** [handoff](./plugins/dossier/cli/handoff.ts) looks for a reviewer PASS for the branch and tree. [Pack review](./plugins/dossier/cli/ship.ts) does not read it: each pack holds the whole branch diff. Neither a history entry nor `turn: go` proves permission.
+- **Findings:** `VERDICT: PASS` is model-judgment. [Record review](./plugins/dossier/cli/ship.ts) checks the severity labels. On a mismatch (exit 2), ask the same reviewer to correct it once. CHANGES (exit 1) goes back to the plan. When a PASS has `REVIEWED:` lines for the current worktree, one must name a commit with the tree of HEAD. Lines for other worktrees, or no lines, supply no target evidence.
+- **History:** [handoff](./plugins/dossier/cli/handoff.ts) looks for a reviewer PASS for the branch and tree. [Pack review](./plugins/dossier/cli/ship.ts) does not read it: each pack holds the whole branch diff, and names a fresh findings path if the previous file exists. Neither a history entry nor `turn: go` proves permission.
 - **Trust:** where the rig requires review, it checks the latest matching verdict per role in this session and Git common directory. It matches the tree or a nonempty patch ID with the same base. Guarded changes need both reviewer and security reviewer. The permission prompt is a separate decision.
 
 **Changing hosts:** send the outputs of `ds path`, `ds ship-args` and `git rev-parse HEAD` plus findings paths and verdicts. Do not send pins or copy `reviews.jsonl`. In the rig, verify the worktree and head, run `ds check`, then start each required role with `ds pack review` (add `--agent whetstone:security-reviewer` for security). Follow [ship](./plugins/dossier/skills/ship/SKILL.md) in that session. The handoff is a skill instruction, not a lock on raw Git or `ds`.
@@ -256,7 +258,7 @@ flowchart TB
     A -->|Stopped| K[Keep worktrees]
 ```
 
-- **Landing:** the rig chooses a pull request or a fast-forward. Green CI on a pushed branch does not mean it landed. For automatic close, `ds turn` treats the tip as landed if it is on the remote base or if neither a local nor a remote-tracking tip remains. [Ship procedure](./plugins/dossier/skills/ship/SKILL.md) · [Turn rules](./plugins/dossier/TURN.md)
+- **Landing:** green CI on a pushed branch does not mean it landed. `ds turn` can start the close procedure if the tip is on the remote base or if neither a local nor a remote-tracking tip remains. The latter accommodates squash merges but cannot distinguish a merge from a discarded branch. Confirm landing and CI independently; if either is unknown, keep the dossier and worktrees. [Ship procedure](./plugins/dossier/skills/ship/SKILL.md) · [Turn rules](./plugins/dossier/TURN.md)
 - **Archive:** settle `now` and `next` rows first. `ds close` carries `wait` and `later` rows and their notes into the register under the same IDs. It archives the dossier, not the worktree. [Close procedure](./plugins/dossier/skills/close/SKILL.md)
 - **Program:** a map of dossiers and operator steps has its own lifetime. Use `ds program close` once all mapped lines are done or dropped. [Program format](./plugins/dossier/FORMAT.md#programmd)
 
