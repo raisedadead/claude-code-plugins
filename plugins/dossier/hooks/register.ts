@@ -1,7 +1,5 @@
 import type { Register } from 'claude-code'
-
-const TRIAGE_TIMEOUT_MS = 20_000
-const QUIET = 'Nothing is hanging and no dossier is live.'
+import { startSession } from '../engine/session.ts'
 
 let cleared: string | undefined
 
@@ -15,19 +13,9 @@ export const register: Register = (on) => {
     if (e.source === 'compact') return result
     const from = cleared
     cleared = undefined
-    if (from && e.source === 'clear' && e.session_id) {
-      await $.process
-        .run(['sh', `${$.plugin.root}/cli/ds`, 'pin', '--from', from, '--session', e.session_id], { cwd: e.cwd, timeoutMs: TRIAGE_TIMEOUT_MS })
-        .catch(() => undefined)
-    }
-    let done: { exitCode: number; stdout: string }
-    try {
-      done = await $.process.run(['sh', `${$.plugin.root}/cli/ds`, 'triage', '--start'], { cwd: e.cwd, timeoutMs: TRIAGE_TIMEOUT_MS })
-    } catch {
-      return result
-    }
-    const text = done.stdout.trim()
-    if (done.exitCode !== 0 || !text || text === QUIET) return result
-    return { ...result, additionalContext: [...(result.additionalContext ?? []), `ds triage:\n${text}`] }
+    const transfer = from && e.source === 'clear' && e.session_id ? { from, to: e.session_id } : undefined
+    const reminder = await startSession($.plugin.root, e.cwd, (argv, options) => $.process.run(argv, options), transfer)
+    if (!reminder) return result
+    return { ...result, additionalContext: [...(result.additionalContext ?? []), reminder] }
   })
 }

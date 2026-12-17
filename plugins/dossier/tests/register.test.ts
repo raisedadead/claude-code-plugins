@@ -1,65 +1,57 @@
 import { describe, expect, test } from 'claude-code/testing'
+import { sessionCases } from './session.contract.ts'
 
 const ran = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
+const cwd = '/worktrees/feature branch'
+type Call = { argv: readonly string[]; cwd?: string }
+const ds = import.meta.dir.replace(/\/tests$/, '/cli/ds')
+const invocation = (...args: string[]): Call => ({ argv: ['sh', ds, ...args], cwd })
 
 describe('dossier session start', () => {
-  test('a start with hanging rows gets the triage as context', async ($, on) => {
-    let argv: unknown
-    on('process.run', async (...call: unknown[]) => {
-      argv = (call[1] as { argv: string[] }).argv
-      return ran('Deferred and now due:\n- O2 Approve the PR (OPEN-WORK.md; date 2026-11-01 passed)\n')
+  for (const { name, event, triage, prior, context } of sessionCases) {
+    test(name, async ($, on) => {
+      const calls: Call[] = []
+      on('process.run', async (_, e) => {
+        calls.push({ argv: e.argv, cwd: e.init?.cwd })
+        return typeof triage === 'string' ? { deny: 'cannot start ds' } : ran(triage.stdout, triage.exitCode)
+      })
+      on('classic.SessionStart', async () => (prior ? { additionalContext: prior } : {}))
+      const result = await $.classic.SessionStart({ cwd, source: event })
+      expect(calls).toEqual(triage === 'skip' ? [] : [invocation('triage', '--start')])
+      expect(result.additionalContext).toEqual(context)
     })
-    on('classic.SessionStart', async () => ({}))
-    const result = await $.classic.SessionStart({ cwd: '/w', source: 'startup' })
-    expect((argv as string[]).slice(-2)).toEqual(['triage', '--start'])
-    expect(result.additionalContext).toEqual(['ds triage:\nDeferred and now due:\n- O2 Approve the PR (OPEN-WORK.md; date 2026-11-01 passed)'])
-  })
-
-  test('a clear runs triage too', async ($, on) => {
-    on('process.run', async () => ran('Plan changed since its check:\n- demo'))
-    on('classic.SessionStart', async () => ({}))
-    expect((await $.classic.SessionStart({ cwd: '/w', source: 'clear' })).additionalContext).toEqual(['ds triage:\nPlan changed since its check:\n- demo'])
-  })
-
-  test('a compaction adds nothing and runs nothing', async ($, on) => {
-    let calls = 0
-    on('process.run', async () => {
-      calls += 1
-      return ran('Plan changed since its check:\n- demo')
-    })
-    on('classic.SessionStart', async () => ({}))
-    expect((await $.classic.SessionStart({ cwd: '/w', source: 'compact' })).additionalContext).toBeUndefined()
-    expect(calls).toBe(0)
-  })
-
-  test('a quiet triage, a failed run or a non-repo adds nothing', async ($, on) => {
-    const outputs = [ran('Nothing is hanging and no dossier is live.\n'), ran('', 1)]
-    on('process.run', async () => outputs.shift() ?? ran(''))
-    on('classic.SessionStart', async () => ({}))
-    for (let i = 0; i < 3; i += 1) expect((await $.classic.SessionStart({ cwd: '/w', source: 'startup' })).additionalContext).toBeUndefined()
-  })
+  }
 
   test('a /clear gives the new session the dossier pin of the old one, before the triage', async ($, on) => {
-    const argvs: string[][] = []
-    on('process.run', async (_, e) => (argvs.push([...e.argv]), ran('')))
+    const calls: Call[] = []
+    on('process.run', async (_, e) => (calls.push({ argv: e.argv, cwd: e.init?.cwd }), ran('')))
     on('classic.SessionStart', async () => ({}))
     on('classic.SessionEnd', async () => ({}))
     await $.classic.SessionEnd({ session_id: 's-old', cwd: '/w', reason: 'clear' } as never)
-    await $.classic.SessionStart({ session_id: 's-new', cwd: '/w', source: 'clear' } as never)
-    expect(argvs.map((argv) => argv.slice(2))).toEqual([
-      ['pin', '--from', 's-old', '--session', 's-new'],
-      ['triage', '--start'],
-    ])
-    await $.classic.SessionStart({ session_id: 's-next', cwd: '/w', source: 'clear' } as never)
-    await $.classic.SessionEnd({ session_id: 's-next', cwd: '/w', reason: 'logout' } as never)
-    await $.classic.SessionStart({ session_id: 's-last', cwd: '/w', source: 'startup' } as never)
-    expect(argvs.slice(2).map((argv) => argv[2])).toEqual(['triage', 'triage'])
+    await $.classic.SessionStart({ session_id: 's-new', cwd, source: 'clear' } as never)
+    const triage = invocation('triage', '--start')
+    expect(calls).toEqual([invocation('pin', '--from', 's-old', '--session', 's-new'), triage])
+    await $.classic.SessionStart({ session_id: 's-next', cwd, source: 'clear' } as never)
+    await $.classic.SessionEnd({ session_id: 's-next', cwd, reason: 'logout' } as never)
+    await $.classic.SessionStart({ session_id: 's-last', cwd, source: 'startup' } as never)
+    expect(calls.slice(2)).toEqual([triage, triage])
   })
 
-  test('context from beneath is kept', async ($, on) => {
-    on('process.run', async () => ran('Out of shape:\n- line 4 - bad row'))
-    on('classic.SessionStart', async () => ({ additionalContext: ['rig'] }))
-    expect((await $.classic.SessionStart({ cwd: '/w', source: 'startup' })).additionalContext).toEqual(['rig', 'ds triage:\nOut of shape:\n- line 4 - bad row'])
+  test('a failed pin transfer still delivers triage and never reuses the old session', async ($, on) => {
+    const transfers: string[][] = []
+    on('process.run', async (_, e) => {
+      if (e.argv[2] !== 'pin') return ran('Out of shape:\n- line 4 - bad row')
+      transfers.push(e.argv.slice(3))
+      return { deny: 'cannot start ds' }
+    })
+    on('classic.SessionEnd', async () => ({}))
+    on('classic.SessionStart', async () => ({}))
+    await $.classic.SessionEnd({ session_id: 's-old', cwd: '/w', reason: 'clear' } as never)
+    for (const session_id of ['s-new', 's-next']) {
+      const result = await $.classic.SessionStart({ session_id, cwd: '/w', source: 'clear' } as never)
+      expect(result.additionalContext).toEqual(['ds triage:\nOut of shape:\n- line 4 - bad row'])
+    }
+    expect(transfers).toEqual([['--from', 's-old', '--session', 's-new']])
   })
 })
 

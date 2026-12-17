@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { sameBranch, shippedName } from './branch.ts'
 import { header, rows, setHeader } from './plan.ts'
 import { idNumber, type Row } from './rows.ts'
+import { sessionId } from './session.ts'
 import { gitTry, Refusal } from './sh.ts'
 
 export type Dossier = { dir: string; name: string; slug: string; file: string }
@@ -109,7 +110,7 @@ export function pinOf(id: string): string | undefined {
 }
 
 export function pinSession(dossier: Dossier): void {
-  const id = process.env.CLAUDE_CODE_SESSION_ID ?? ''
+  const id = sessionId(process.env)
   if (!SESSION_ID.test(id)) return
   write(pinFile(id), realpathSync(dossier.dir))
   if (!sessionsOf(dossier).includes(id)) appendFileSync(sessionsFile(dossier), `${id}\n`)
@@ -126,7 +127,7 @@ export function carryPin(from: string, to: string): string | undefined {
 }
 
 function pinnedDossier(live: Dossier[]): Dossier | undefined {
-  const dir = pinOf(process.env.CLAUDE_CODE_SESSION_ID ?? '')
+  const dir = pinOf(sessionId(process.env))
   return dir ? live.find((d) => realpathSync(d.dir) === dir) : undefined
 }
 
