@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 import { ds, file, planned, recordReview, repo, sh } from './kit.ts'
 
-test('after a recorded review, the next pack shows only the new change', () => {
+test('a recorded review does not narrow the next pack', () => {
   const cwd = repo()
   const empty = ds(cwd, 'pack', 'review', '--base', 'main')
   assert.equal(empty.code, 1)
@@ -28,38 +28,46 @@ test('after a recorded review, the next pack shows only the new change', () => {
   sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
   const next = file(ds(cwd, 'pack', 'review', '--base', 'main').out)
   assert.match(next, /\+two/)
-  assert.doesNotMatch(next, /\+one/)
-  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main', '--full').out), /\+one/)
+  assert.match(next, /\+one/, 'a recorded review does not narrow the diff')
+  assert.match(next, /## Diff from main/)
   const findings = join(cwd, '.scratchpad/r.md')
   file(findings, 'src/two.ts:1: major: it breaks. Fix.\nVERDICT: CHANGES\n')
   assert.equal(ds(cwd, 'record', 'review', findings).code, 1)
 })
 
-test('a pack for another review agent starts from the last record of that agent', () => {
+test('a pack for any review agent holds the diff from the merge base, whatever reviews.jsonl records', () => {
   const cwd = repo()
   sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
-  recordReview(cwd, 'PASS', { agent: 'reviewer' })
-  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
-  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'security-reviewer').out), /\+one/)
-  recordReview(cwd, 'PASS', { agent: 'security-reviewer' })
+
+  for (const agent of ['reviewer', 'security-reviewer', 'whetstone:reviewer', 'other:reviewer']) recordReview(cwd, 'PASS', { agent })
   sh(cwd, 'echo two > src/two.ts && git add . && git commit -qm "feat: two"')
-  const next = file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'security-reviewer').out)
-  assert.match(next, /\+two/)
-  assert.doesNotMatch(next, /\+one/)
-  recordReview(cwd, 'PASS', { agent: 'security-reviewer' })
-  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+two/, 'the reviewer has not seen it')
+
+  for (const agent of ['reviewer', 'security-reviewer', 'whetstone:security-reviewer', 'other:reviewer']) {
+    const pack = file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', agent).out)
+    assert.match(pack, /\+one/)
+    assert.match(pack, /\+two/)
+  }
 })
 
-test('a record from a whetstone helper counts for its role, and one from another plugin does not', () => {
+test('a pack names the branch and the head SHA, so the reviewer can compute the diff itself', () => {
   const cwd = repo()
   sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
-  recordReview(cwd, 'PASS', { agent: 'other:reviewer' })
-  assert.match(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
-  recordReview(cwd, 'PASS', { agent: 'whetstone:reviewer' })
-  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main').out), /\+one/)
-  recordReview(cwd, 'PASS', { agent: 'whetstone:security-reviewer' })
-  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'security-reviewer').out), /\+one/)
-  assert.doesNotMatch(file(ds(cwd, 'pack', 'review', '--base', 'main', '--agent', 'whetstone:security-reviewer').out), /\+one/)
+  recordReview(cwd, 'PASS')
+  const pack = file(ds(cwd, 'pack', 'review', '--base', 'main').out)
+  const head = sh(cwd, 'git rev-parse HEAD')
+  assert.match(pack, new RegExp(`diff main\\.\\.\\.${head}`))
+})
+
+test('record: a file with two REVIEWED lines takes the one final VERDICT, CHANGES when either repo has a major', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const findings = join(dirname(path), 'reviewer-two.md')
+  const reviewed = 'REVIEWED: /r1 feat main..abc1234\nREVIEWED: /r2 feat main..def5678\n'
+  const review = (text: string) => (file(findings, text), ds(cwd, 'record', 'review', findings))
+  assert.equal(review(`/r1/a.ts:1: major: it breaks. Fix.\n${reviewed}VERDICT: CHANGES\n`).code, 1, 'a major in the first repo')
+  assert.equal(review(`/r2/a.ts:1: major: it breaks. Fix.\n${reviewed}VERDICT: CHANGES\n`).code, 1, 'a major in the second repo')
+  assert.equal(review(`/r1/a.ts:1: major: it breaks. Fix.\n${reviewed}VERDICT: PASS\n`).code, 2, 'a final PASS over a major')
+  assert.equal(review(`/r1/a.ts:1: minor: a nit. Fix.\n${reviewed}VERDICT: PASS\n`).code, 0)
 })
 
 test('help lists every command and an unknown command fails', () => {

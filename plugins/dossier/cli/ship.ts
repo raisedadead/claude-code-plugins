@@ -10,9 +10,7 @@ import {
   mergeBase,
   onRemote,
   REVIEWER,
-  reviewedBy,
   role,
-  reviews,
   sameBranch,
   tree as treeOf,
   worktreeOf,
@@ -69,15 +67,13 @@ export function cmdPackReview(cwd: string, args: Args): string {
   if (from === git(tree, 'rev-parse', 'HEAD'))
     throw new Refusal(`nothing to review: ${branch || 'HEAD'} has no commit past ${base}. Run ds pack review in the worktree of the branch`)
   const agent = flag(args, 'agent') ?? REVIEWER
-  const last = reviews(tree)
-    .filter((r) => sameBranch(r.branch, branch) && reviewedBy(r, agent))
-    .pop()
-  const since = !args.flags.full && last && gitTry(tree, 'cat-file', '-e', last.tree).code === 0 ? last.tree : undefined
-  const diff = git(tree, 'diff', since ?? from, 'HEAD')
-  const reviewed = `REVIEWED: ${tree} ${branch} ${base}..${git(tree, 'rev-parse', 'HEAD')}`
+  const head = git(tree, 'rev-parse', 'HEAD')
+  const diff = git(tree, 'diff', from, head)
+  const reviewed = `REVIEWED: ${tree} ${branch} ${base}..${head}`
   const out = dossier ? join(dossier.dir, 'pack-review.md') : join(scratch(ledgerRoot(cwd)), 'tmp', `pack-review-${branch.replace(/\//g, '-')}.md`)
   const findings = join(dirname(out), `${role(agent).replace(/[^\w-]/g, '-')}-${git(tree, 'rev-parse', '--short=7', 'HEAD')}.md`)
   const parts = [`# Review pack: ${branch}`, '', `Write your findings to this file: ${findings}`, 'Copy the next line into it as it is.', '', reviewed, '']
+  parts.push(`Read the diff yourself: git -C ${tree} diff ${base}...${head}. The text below is context.`)
   parts.push('End the file with one line: VERDICT: PASS or VERDICT: CHANGES.', '')
   if (dossier) {
     const text = read(dossier.file)
@@ -93,9 +89,11 @@ export function cmdPackReview(cwd: string, args: Args): string {
     const rulings = readOr(join(dossier.dir, 'rulings.md'))
     if (rulings) parts.push('## Rulings on the findings', '', rulings.trim(), '')
   }
-  parts.push(`## Diff ${since ? `since the last review (${since.slice(0, 7)})` : `from ${base}`}`, '', '```diff', diff, '```')
+
+  parts.push(`## Diff from ${base}`, '', '```diff', diff, '```')
   write(out, parts.join('\n'))
-  if (dossier) log(dossier, `pack review ${since ? 'since ' + since.slice(0, 7) : 'full'}`)
+
+  if (dossier) log(dossier, 'pack review')
   return out
 }
 
