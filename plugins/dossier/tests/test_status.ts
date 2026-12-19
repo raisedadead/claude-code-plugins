@@ -24,6 +24,7 @@ test('one waits-on-you rule: handoff, next, status and triage name the same rows
     handoff.filter((line) => line.startsWith('operator: ')).map((line) => line.split(' ')[1]),
     want,
   )
+  assert.equal(ds(cwd, 'anchors').code, 0)
   const next = ds(cwd, 'next')
   assert.equal(next.code, 3)
   assert.deepEqual(

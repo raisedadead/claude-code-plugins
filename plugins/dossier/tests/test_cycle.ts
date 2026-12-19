@@ -11,18 +11,18 @@ const small = (text: string): string =>
     .replace('- O2 next A Add the c module\n', '')
     .replace('- O3 wait H Approve the PR\n', '')
 
+const NOT_READY = /not ready for its current text/
+
 test('a one-commit plan with no open operator row is ready from its green baseline', () => {
   const cwd = repo()
   const path = planned(cwd)
   file(path, small(file(path)))
   assert.equal(ds(cwd, 'lint').code, 0, ds(cwd, 'lint').err)
-  assert.equal(ds(cwd, 'next').code, 1, 'no baseline yet')
+  assert.match(ds(cwd, 'next').err, NOT_READY, 'no baseline yet')
   assert.equal(ds(cwd, 'check', '--baseline').code, 0)
   assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build')
-  assert.equal(ds(cwd, 'next').out, '- O1 next A Add the b module')
-  assert.equal(ds(cwd, 'mission', 'O1').code, 0)
   file(path, file(path).replace(/(- O1 \w+ A Add the b module\n)/, '$1- O3 wait H Approve the PR\n'))
-  assert.equal(ds(cwd, 'next').code, 1, 'an operator row added after the baseline')
+  assert.match(ds(cwd, 'next').err, NOT_READY, 'an operator row added after the baseline')
   assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:plan — ds pack plan and the plan check')
   ds(cwd, 'set', 'O3', 'later', 'until 2099-01-01')
   assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'a later operator row is not open')
@@ -31,9 +31,10 @@ test('a one-commit plan with no open operator row is ready from its green baseli
   ds(cwd, 'set', 'O3', 'drop', 'not needed')
   assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'a dropped operator row is not open')
   file(path, file(path).replace('"add b"', '"add b now"'))
-  assert.equal(ds(cwd, 'next').code, 1, 'an edit after the baseline')
+  assert.match(ds(cwd, 'next').err, NOT_READY, 'an edit after the baseline')
   ds(cwd, 'check', '--baseline')
   assert.equal(ds(cwd, 'anchors').code, 0)
+  assert.equal(ds(cwd, 'mission', 'O1').code, 0)
   ds(cwd, 'add', 'Sign the release', '--who', 'H')
   assert.equal(ds(cwd, 'next').out, '- O1 now A Add the b module', 'past the plan step, an operator row asks no plan check')
   const recorded = repo()
@@ -45,7 +46,7 @@ test('a one-commit plan with no open operator row is ready from its green baseli
   assert.equal(ds(recorded, 'record', 'plan', findings).code, 1)
   file(big, small(file(big)))
   ds(recorded, 'check', '--baseline')
-  assert.equal(ds(recorded, 'next').code, 1, 'a recorded plan check keeps the checked path')
+  assert.match(ds(recorded, 'next').err, NOT_READY, 'a recorded plan check keeps the checked path')
   assert.match(ds(recorded, 'handoff').out, /rule on each finding/)
 })
 
@@ -58,8 +59,76 @@ test('next and mission refuse a plan that is not ready', () => {
   assert.equal(ds(cwd, 'mission', 'O1').code, 1)
   const checked = repo()
   checkedPlan(checked)
+  assert.equal(ds(checked, 'anchors').code, 0)
   assert.equal(ds(checked, 'next').out, '- O1 next A Add the b module')
   assert.equal(ds(checked, 'mission', 'O1').code, 0)
+})
+
+const NOT_STARTED = 'the build is not started: run ds anchors in the worktree of demo'
+
+test('next refuses in state plan, and passes after anchors', () => {
+  const cwd = repo()
+  const path = checkedPlan(cwd)
+  const refused = ds(cwd, 'next')
+  assert.equal(refused.code, 1)
+  assert.equal(refused.err, `ds next: ${NOT_STARTED}`)
+  assert.match(file(path), /^state: plan$/m)
+  assert.equal(ds(cwd, 'anchors').code, 0)
+  assert.equal(ds(cwd, 'next').out, '- O1 next A Add the b module')
+})
+
+test('mission refuses in state plan, and passes after anchors', () => {
+  const cwd = repo()
+  const path = checkedPlan(cwd)
+  const refused = ds(cwd, 'mission', 'O1')
+  assert.equal(refused.code, 1)
+  assert.equal(refused.err, `ds mission: ${NOT_STARTED}`)
+  assert.equal(existsSync(join(dirname(path), 'missions', 'O1.md')), false)
+  assert.equal(ds(cwd, 'anchors').code, 0)
+  assert.equal(ds(cwd, 'mission', 'O1').code, 0)
+})
+
+test('verify refuses in state plan, and passes after anchors', () => {
+  const cwd = repo()
+  checkedPlan(cwd)
+  const refused = ds(cwd, 'verify', 'O1')
+  assert.equal(refused.code, 1)
+  assert.equal(refused.err, `ds verify: ${NOT_STARTED}`)
+  assert.equal(ds(cwd, 'anchors').code, 0)
+  build(cwd, 'src/b.ts', 'feat(b): add the b module')
+  assert.equal(ds(cwd, 'verify', 'O1').code, 0)
+})
+
+test('a plan that is not ready gets the plan-not-ready text before the build-not-started text', () => {
+  const cwd = repo()
+  planned(cwd)
+  assert.match(ds(cwd, 'next').err, NOT_READY)
+  assert.match(ds(cwd, 'mission', 'O1').err, NOT_READY)
+})
+
+test('next, mission and verify pass in state ship, where a review fix is built', () => {
+  const cwd = repo()
+  const path = checkedPlan(cwd)
+  assert.equal(ds(cwd, 'anchors').code, 0)
+  file(path, file(path).replace(/^state: build$/m, 'state: ship'))
+  assert.equal(ds(cwd, 'next').out, '- O1 next A Add the b module')
+  assert.equal(ds(cwd, 'mission', 'O1').code, 0)
+  build(cwd, 'src/b.ts', 'feat(b): add the b module')
+  assert.equal(ds(cwd, 'verify', 'O1').code, 0)
+  assert.match(file(path), /^state: ship$/m)
+})
+
+test('a dossier in build stays in build through amend and a second check', () => {
+  const cwd = repo()
+  const path = checkedPlan(cwd)
+  ds(cwd, 'anchors')
+  const notes = join(dirname(path), 'notes.md')
+  file(path, file(path).replace('| b-exists | `test -f src/b.ts`', '| b-exists | `test -s src/b.ts`'))
+  ds(cwd, 'check', '--baseline')
+  file(notes, 'b-exists now wants a file that is not empty\n')
+  assert.equal(ds(cwd, 'amend', notes).code, 0)
+  assert.match(file(path), /^state: build$/m)
+  assert.equal(ds(cwd, 'next').out, '- O1 next A Add the b module')
 })
 
 function build(cwd: string, path: string, subject: string, body = 'x'): void {
@@ -416,6 +485,7 @@ test('close refuses open rows and new picks its next folder name', () => {
   assert.match(ds(cwd, 'close', 'stop').err, /open rows/)
   assert.match(ds(cwd, 'new', 'demo', '--dossier', 'x').out, /2026-11-14-demo-2/)
   assert.match(ds(cwd, 'next').err, /more than one live dossier/)
+  assert.equal(ds(cwd, 'anchors', '--dossier', 'demo').code, 0)
   assert.equal(ds(cwd, 'next', '--dossier', 'demo').out, '- O1 next A Add the b module')
   assert.match(ds(cwd, 'new', 'Bad Slug').err, /usage/)
 })

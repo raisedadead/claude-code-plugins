@@ -14,6 +14,11 @@ function mustBeReady(dossier: Dossier): void {
     )
 }
 
+function mustBeStarted(dossier: Dossier): void {
+  const head = header(read(dossier.file))
+  if (head.state === 'plan') throw new Refusal(`the build is not started: run ds anchors in the worktree of ${head.branch ?? ''}`)
+}
+
 function plannedFor(dossier: Dossier, id: string): Planned {
   const found = commits(read(dossier.file)).find((c) => c.rows.includes(id))
   if (!found) throw new Refusal(`${id} is in no planned commit`)
@@ -73,6 +78,7 @@ export function cmdNext(cwd: string, args: Args): string {
   const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   mustBeReady(dossier)
+  mustBeStarted(dossier)
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))
   const { next, waiting, blocked } = queueOf(all, states)
@@ -89,6 +95,7 @@ export function cmdMission(cwd: string, args: Args): string {
   const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   mustBeReady(dossier)
+  mustBeStarted(dossier)
   const id = args._[0] ?? ''
   const text = read(dossier.file)
   const found = rowsOf(dossier).find((r) => r.id === id)
@@ -132,6 +139,7 @@ export function cmdMission(cwd: string, args: Args): string {
 export function cmdVerify(cwd: string, args: Args): string {
   const dossier = workOn(cwd, args)
   guard(cwd, dossier)
+  mustBeStarted(dossier)
   const id = args._[0] ?? ''
   const text = read(dossier.file)
   const planned = plannedFor(dossier, id)
