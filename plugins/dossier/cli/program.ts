@@ -11,7 +11,7 @@ import { type Args, checked, flag } from './plan.ts'
 
 const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
-type View = { slug: string; summary: string; groups: Map<Group, string[]>; total: number; next?: string }
+type View = { slug: string; state: 'paused' | 'active'; summary: string; groups: Map<Group, string[]>; total: number; next?: string }
 
 const offRegister = (id: string): string => `- ${id} · ${/^O\d+$/.test(id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`
 
@@ -51,8 +51,10 @@ function view(root: string, slug: string): View {
     }
   }
   const count = (name: Group): number => groups.get(name)?.length ?? 0
-  const summary = `${slug} · done ${count('Done')}/${lines.length} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
-  return { slug, summary, groups, total: lines.length, next }
+  const total = lines.length - count('Dropped')
+  const state = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Ready to start') === 0 ? 'paused' : 'active'
+  const summary = `${slug} · ${state} · done ${count('Done')}/${total} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
+  return { slug, state, summary, groups, total, next }
 }
 
 function render({ summary, groups }: View): string {
@@ -62,10 +64,11 @@ function render({ summary, groups }: View): string {
   ].join('\n')
 }
 
-function entry({ slug, groups, total, next }: View): object {
+function entry({ slug, state, groups, total, next }: View): object {
   const count = (name: Group): number => groups.get(name)?.length ?? 0
   return {
     slug,
+    state,
     done: count('Done'),
     total,
     yours: count('Waits on you'),

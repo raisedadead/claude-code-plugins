@@ -64,7 +64,7 @@ test('program: add --line maps an existing line, and bad input is refused', () =
   assert.equal(existsSync(join(process.env.DS_STATE_DIR ?? '', 'next-id')), false)
 })
 
-const STATUS = `identity · done 1/12 · yours 1 · ready 1 · blocked 1
+const STATUS = `identity · active · done 1/11 · yours 1 · ready 1 · blocked 1
 
 Done (1)
 - O10 Ship the base · lane A · a1b2c3
@@ -133,7 +133,7 @@ test('program: status groups the lines in plain words', () => {
   assert.deepEqual(ds(cwd, 'program', 'status', 'identity'), { code: 0, out: STATUS, err: '' })
   assert.equal(ds(cwd, 'program', 'status').out, STATUS)
   assert.match(ds(cwd, 'program', 'status', 'nope').err, /no program nope/)
-  const entry = { slug: 'identity', done: 1, total: 12, yours: 1, ready: 1, blocked: 1, next: 'O15 Build part two' }
+  const entry = { slug: 'identity', state: 'active', done: 1, total: 11, yours: 1, ready: 1, blocked: 1, next: 'O15 Build part two' }
   assert.deepEqual(JSON.parse(ds(cwd, 'program', 'status', '--json').out), { programs: [entry] })
   assert.deepEqual(JSON.parse(ds(cwd, 'program', 'status', 'identity', '--json').out), { programs: [entry] })
   delete process.env.CLAUDE_CODE_SESSION_ID
@@ -145,7 +145,41 @@ test('program: status groups the lines in plain words', () => {
 
   ds(cwd, 'program', 'new', 'other', 'Other work')
   ds(cwd, 'program', 'add', 'other', '--line', 'O10')
-  assert.equal(ds(cwd, 'program', 'status').out, 'identity · done 1/12 · yours 1 · ready 1 · blocked 1\nother · done 1/1 · yours 0 · ready 0 · blocked 0')
+  assert.equal(
+    ds(cwd, 'program', 'status').out,
+    'identity · active · done 1/11 · yours 1 · ready 1 · blocked 1\nother · active · done 1/1 · yours 0 · ready 0 · blocked 0',
+  )
+})
+
+test('program: status shows paused when only paused lines are open, and leaves dropped lines out of the total', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(
+    open,
+    register(
+      [
+        '- O10 done A Ship the base · a1b2c3',
+        '- O11 drop A Old idea · replaced',
+        '- O12 wait H Hold this · paused: the operator stopped it',
+        '- O13 next A Behind the pause · after O12',
+        '- O14 later A Someday · until 2027-01-01',
+        '- O15 next A Ready work',
+        '- O16 next H Give the go · after O10',
+      ].join('\n'),
+    ),
+  )
+  const status = (slug: string) => JSON.parse(ds(cwd, 'program', 'status', slug, '--json').out).programs[0]
+  const make = (slug: string, ids: string[]) => mapOf(ds(cwd, 'program', 'new', slug, 'T').out, ids)
+  make('held', ['O10', 'O11', 'O12', 'O13', 'O14'])
+  make('ready', ['O12', 'O15'])
+  make('yours', ['O12', 'O16'])
+  make('plain', ['O10', 'O11'])
+
+  assert.deepEqual(status('held'), { slug: 'held', state: 'paused', done: 1, total: 4, yours: 0, ready: 0, blocked: 1 })
+  assert.match(ds(cwd, 'program', 'status', 'held').out, /^held · paused · done 1\/4 · /)
+  assert.equal(status('ready').state, 'active')
+  assert.equal(status('yours').state, 'active')
+  assert.deepEqual(status('plain'), { slug: 'plain', state: 'active', done: 1, total: 1, yours: 0, ready: 0, blocked: 0 })
 })
 
 test('program: new --adopt takes a ready line and refuses the rest', () => {
@@ -236,7 +270,10 @@ test('program: close archives a program whose lines are all done or dropped', ()
   )
   assert.equal(file(join(home, '_archive/p/rulings-1.md')), 'note 1: dropped: no gain\n')
   assert.equal(file(open), before)
-  assert.equal(ds(cwd, 'program', 'status').out, 'empty · done 0/0 · yours 0 · ready 0 · blocked 0\nkeep · done 0/0 · yours 0 · ready 0 · blocked 0')
+  assert.equal(
+    ds(cwd, 'program', 'status').out,
+    'empty · active · done 0/0 · yours 0 · ready 0 · blocked 0\nkeep · active · done 0/0 · yours 0 · ready 0 · blocked 0',
+  )
 
   assert.equal(ds(cwd, 'program', 'close', 'empty', 'Nothing to do').code, 0)
   assert.deepEqual(readdirSync(join(home, '_archive')).sort(), ['empty', 'p'])
