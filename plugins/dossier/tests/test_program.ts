@@ -100,6 +100,7 @@ test('program: status groups the lines in plain words', () => {
   const cwd = repo()
   const open = join(cwd, '.scratchpad/OPEN-WORK.md')
   assert.deepEqual(ds(cwd, 'program', 'status'), { code: 0, out: 'no program in this ledger; start one with ds program new <slug> "<title>"', err: '' })
+  assert.deepEqual(ds(cwd, 'program', 'status', '--json'), { code: 0, out: '{"programs":[]}', err: '' })
   file(
     open,
     register(
@@ -132,6 +133,9 @@ test('program: status groups the lines in plain words', () => {
   assert.deepEqual(ds(cwd, 'program', 'status', 'identity'), { code: 0, out: STATUS, err: '' })
   assert.equal(ds(cwd, 'program', 'status').out, STATUS)
   assert.match(ds(cwd, 'program', 'status', 'nope').err, /no program nope/)
+  const entry = { slug: 'identity', done: 1, total: 12, yours: 1, ready: 1, blocked: 1, next: 'O15 Build part two' }
+  assert.deepEqual(JSON.parse(ds(cwd, 'program', 'status', '--json').out), { programs: [entry] })
+  assert.deepEqual(JSON.parse(ds(cwd, 'program', 'status', 'identity', '--json').out), { programs: [entry] })
   delete process.env.CLAUDE_CODE_SESSION_ID
   assert.deepEqual(
     [open, plan, page].map((path) => file(path)),

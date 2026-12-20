@@ -11,7 +11,7 @@ import { type Args, checked, flag } from './plan.ts'
 
 const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
-type View = { summary: string; groups: Map<Group, string[]> }
+type View = { slug: string; summary: string; groups: Map<Group, string[]>; total: number; next?: string }
 
 const offRegister = (id: string): string => `- ${id} · ${/^O\d+$/.test(id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`
 
@@ -25,6 +25,7 @@ function view(root: string, slug: string): View {
   const owners = new Map<string, Dossier>(liveDossiers(root).map((d) => [header(read(d.file)).row ?? '', d]))
   const groups = new Map<Group, string[]>(GROUPS.map((name) => [name, []]))
   const put = (name: Group, text: string): void => void groups.get(name)?.push(text)
+  let next: string | undefined
   for (const line of lines) {
     const row = register.find((r) => r.id === line.id)
     if (!row) {
@@ -44,11 +45,14 @@ function view(root: string, slug: string): View {
     else if (row.state === 'now') put('In progress', item())
     else if (isPaused(row)) put('Paused', item(row.tail))
     else if (waitsOnOperator(row, states)) put('Waits on you', item())
-    else put('Ready to start', item())
+    else {
+      put('Ready to start', item())
+      next ??= `${row.id} ${row.title}`
+    }
   }
   const count = (name: Group): number => groups.get(name)?.length ?? 0
   const summary = `${slug} · done ${count('Done')}/${lines.length} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
-  return { summary, groups }
+  return { slug, summary, groups, total: lines.length, next }
 }
 
 function render({ summary, groups }: View): string {
@@ -58,11 +62,25 @@ function render({ summary, groups }: View): string {
   ].join('\n')
 }
 
+function entry({ slug, groups, total, next }: View): object {
+  const count = (name: Group): number => groups.get(name)?.length ?? 0
+  return {
+    slug,
+    done: count('Done'),
+    total,
+    yours: count('Waits on you'),
+    ready: count('Ready to start'),
+    blocked: count('Blocked'),
+    ...(next ? { next } : {}),
+  }
+}
+
 export function cmdProgramStatus(cwd: string, args: Args): string {
   const root = ledgerRoot(cwd)
   const all = programs(root)
   const slug = args._[0]
   if (slug !== undefined && !all.includes(slug)) throw new Refusal(`no program ${slug}; programs: ${all.join(', ') || 'none'}`)
+  if (args.flags.json) return JSON.stringify({ programs: (slug ? [slug] : all).map((name) => entry(view(root, name))) })
   const pick = slug ?? (all.length === 1 ? all[0] : undefined)
   if (pick) return render(view(root, pick))
   if (!all.length) return 'no program in this ledger; start one with ds program new <slug> "<title>"'
