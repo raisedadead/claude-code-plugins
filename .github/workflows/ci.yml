@@ -72,7 +72,9 @@ jobs:
           cache-dependency-path: requirements-dev.txt
 
       - name: ruff and zizmor
-        run: pip install -r requirements-dev.txt
+        run: |
+          pip install "$(grep '^ruff==' requirements-dev.txt)"
+          pipx install "$(grep '^zizmor==' requirements-dev.txt)"
 
       - name: actionlint
         env:
