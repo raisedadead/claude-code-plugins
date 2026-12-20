@@ -5,6 +5,7 @@ import { appendRow, type Check, checks, commits, header, lint, planHash, rows, s
 import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
+  borrowedHere,
   asDossier,
   carryPin,
   type Dossier,
@@ -428,7 +429,7 @@ export function cmdAmend(cwd: string, args: Args): string {
 
 export function cmdTriage(cwd: string, args: Args): string {
   const root = ledgerRoot(cwd)
-  const view = triage(root)
+  const view = triage(root, borrowedHere(cwd))
   if (args.flags.json) return JSON.stringify(view)
   writeLaterView(root)
   return args.flags.start ? renderStart(view) : render(view)

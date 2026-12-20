@@ -30,6 +30,8 @@ Every shape here is read by a `ds` command. `ds lint` checks the plan file, and 
 
 The ledger lives in the main checkout. A `ds` command run in a linked worktree reads and writes the main checkout's `.scratchpad/`. The review record is `$(git rev-parse --git-common-dir)/reviews.jsonl`, which every worktree of the repo shares. The rig's hook writes it when a reviewer ends. `ds` only reads it.
 
+`ds status` and `ds triage` also list a live dossier of another repo's ledger when a session of this machine pinned it, this repo holds its branch (or a lane of it) as a local ref, and its own repo does not. `ds triage` names the `where` of its rows `<repo>/<slug>`. A pin that cannot be read, or a repo or dossier that is gone, is skipped.
+
 ## Rows
 
 ```

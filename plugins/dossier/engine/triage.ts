@@ -1,9 +1,24 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { header, planReady, rows as dossierRows } from './plan.ts'
 import { type Bad, isOpen, isPaused, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
 import { run } from './sh.ts'
-import { archivedNames, DATE, type Dossier, holdOf, ledgerFiles, liveDossiers, read, readOr, registerFile, scratch, today, worklog, write } from './store.ts'
+import {
+  archivedNames,
+  type Borrowed,
+  DATE,
+  type Dossier,
+  holdOf,
+  ledgerFiles,
+  liveDossiers,
+  read,
+  readOr,
+  registerFile,
+  scratch,
+  today,
+  worklog,
+  write,
+} from './store.ts'
 
 export type Flag = { id: string; title: string; where: string; why: string }
 export type Hold = { id: string; state: string; tail: string }
@@ -73,14 +88,20 @@ function lastTouch(lines: string[], id: string): string | undefined {
   return hit?.slice(2, 12)
 }
 
-export function triage(root: string): Triage {
+export function triage(root: string, borrowed: Borrowed[] = []): Triage {
   const out: Triage = { wait: [], blocked: [], paused: [], due: [], stale: [], shape: [], live: [] }
-  const states = rowStates(root)
-  const sources: { where: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier?: Dossier }[] = [{ where: 'OPEN-WORK.md', ...registerRows(root) }]
-  for (const dossier of liveDossiers(root)) sources.push({ where: dossier.slug, ...dossierRows(read(dossier.file)), dossier })
+  const known = new Map<string, Map<string, State>>()
+  const sources: { root: string; where: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier?: Dossier }[] = [
+    { root, where: 'OPEN-WORK.md', ...registerRows(root) },
+  ]
+  for (const dossier of liveDossiers(root)) sources.push({ root, where: dossier.slug, ...dossierRows(read(dossier.file)), dossier })
+  for (const b of borrowed)
+    sources.push({ root: b.root, where: `${basename(b.root)}/${b.dossier.slug}`, ...dossierRows(read(b.dossier.file)), dossier: b.dossier })
   for (const source of sources) {
+    const states = known.get(source.root) ?? rowStates(source.root)
+    known.set(source.root, states)
     const lines = source.dossier ? worklog(source.dossier) : []
-    const hold = source.dossier ? holdOf(root, source.dossier) : undefined
+    const hold = source.dossier ? holdOf(source.root, source.dossier) : undefined
     for (const bad of source.bad) out.shape.push({ id: `line ${bad.line}`, title: bad.text, where: source.where, why: bad.why })
     for (const row of source.rows) {
       const flag = { id: row.id, title: row.title, where: source.where }
@@ -89,7 +110,7 @@ export function triage(root: string): Triage {
       else if (!hold && waitsOnOperator(row, states)) out.wait.push({ ...flag, why: row.tail || 'waits on the operator' })
       else if (!hold && waits && isOpen(row) && !ready(row, states)) out.blocked.push({ ...flag, why: row.tail })
       if (row.state === 'later') {
-        const why = fired(row, root)
+        const why = fired(row, source.root)
         if (why) out.due.push({ ...flag, why })
       }
       if (row.state === 'now' && source.dossier && !hold) {

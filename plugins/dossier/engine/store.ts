@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
-import { shippedName } from './branch.ts'
+import { basename, dirname, join, resolve } from 'node:path'
+import { sameBranch, shippedName } from './branch.ts'
 import { header, rows, setHeader } from './plan.ts'
 import { idNumber, type Row } from './rows.ts'
 import { gitTry, Refusal } from './sh.ts'
@@ -143,6 +143,47 @@ export function liveDossiers(root: string): Dossier[] {
     .map((entry) => asDossier(join(home, entry.name)))
     .filter((d) => existsSync(d.file) && header(read(d.file)).state !== 'done')
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export type Borrowed = { root: string; dossier: Dossier }
+
+export function borrowedHere(cwd: string): Borrowed[] {
+  const sessions = join(stateDir(), 'sessions')
+  if (!existsSync(sessions)) return []
+  const held = gitTry(cwd, 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
+  const branches = held.code === 0 ? held.out.split('\n').filter(Boolean) : []
+  if (!branches.length) return []
+  const root = attempt(() => realpathSync(ledgerRoot(cwd)))
+  if (!root) return []
+  const found: Borrowed[] = []
+  try {
+    const dirs = new Set(readdirSync(sessions).map((id) => attempt(() => pinOf(id))))
+    for (const dir of dirs) {
+      const hit = dir ? attempt(() => borrowedFrom(root, dir, branches)) : undefined
+      if (hit) found.push(hit)
+    }
+  } catch {
+    return found
+  }
+  return found
+}
+
+function attempt<T>(probe: () => T): T | undefined {
+  try {
+    return probe()
+  } catch {
+    return undefined
+  }
+}
+
+function borrowedFrom(root: string, dir: string, branches: string[]): Borrowed | undefined {
+  const other = resolve(dir, '..', '..', '..')
+  if (other === root) return undefined
+  const dossier = liveDossiers(other).find((d) => d.dir === dir)
+  const own = dossier && header(read(dossier.file)).branch
+  if (!dossier || !own || !branches.some((b) => sameBranch(own, b) || b.startsWith(`${own}-lane-`))) return undefined
+  if (gitTry(other, 'rev-parse', '--verify', '--quiet', `refs/heads/${own}`).code === 0) return undefined
+  return { root: other, dossier }
 }
 
 export function archivedNames(root: string): string[] {

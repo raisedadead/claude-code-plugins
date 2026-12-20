@@ -4,7 +4,7 @@ import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '.
 import { ready, type State, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, queueOf, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
-import { currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, pinOf, read, workTree, worklog } from '../engine/store.ts'
+import { borrowedHere, currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, pinOf, read, workTree, worklog } from '../engine/store.ts'
 import { type Args, checkedText, dossierOf, flag, lastPlanCheck, rowsOf, scopeMoved, workOn } from './plan.ts'
 
 const GREEN = new Set(['success', 'skipped', 'neutral'])
@@ -131,7 +131,8 @@ export function cmdStatus(cwd: string, _args: Args): string {
     const name = header(read(d.file)).branch
     return name && (sameBranch(name, branch) || branch.startsWith(`${name}-lane-`))
   })
-  return (own.length === 1 ? own : live).map(line).join('\n')
+  const borrowed = borrowedHere(cwd).map((b) => statusOf(b.root, b.dossier, rowStates(b.root)))
+  return [...(own.length === 1 ? own : live).map(line), ...borrowed].join('\n')
 }
 
 function rowsEntry(root: string, dossier: Dossier, states: ReadonlyMap<string, State>, pin: string | undefined): object {

@@ -48,7 +48,7 @@ export const COMMANDS: Record<string, Command> = {
   status: {
     run: cmdStatus,
     usage:
-      'status  one line per dossier: slug · stage · done/rows · next row · [H] rows that wait on the operator, or held: and its line; the dossier of this branch, else every live one; writes nothing',
+      'status  one line per dossier: slug · stage · done/rows · next row · [H] rows that wait on the operator, or held: and its line; the dossier of this branch, else every live one, and any live dossier of the ledger of another repo whose branch, or a lane of it, this repo holds; writes nothing',
   },
   rows: {
     run: cmdRows,

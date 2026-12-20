@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
 import { test } from 'vitest'
 import { checkedPlan, ds, file, planned, repo, sh } from './kit.ts'
 
@@ -170,4 +171,91 @@ test('status writes no file, also for a branch that a ship renamed', () => {
   assert.deepEqual([snapshot(scratch), snapshot(process.env.DS_STATE_DIR ?? ''), sh(cwd, 'git status --porcelain --ignored')], before)
   assert.match(ds(cwd, 'path').out, /demo$/)
   assert.notDeepEqual(snapshot(scratch), before[0], 'ds path follows the rename, so the fixture does reach the write')
+})
+
+function otherRepo(branch: string): string {
+  const dir = join(mkdtempSync(join(tmpdir(), 'ds-other-')), 'repo')
+  mkdirSync(dir, { recursive: true })
+  sh(dir, `git init -q -b main && git commit -q --allow-empty -m "chore: init" && git switch -q -c ${branch}`)
+  return dir
+}
+
+test('status and triage in the repo that holds the branch find a dossier kept in another ledger', () => {
+  const cwd = repo()
+  process.env.CLAUDE_CODE_SESSION_ID = 's-home'
+  planned(cwd)
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  const other = otherRepo('demo')
+  assert.match(ds(other, 'status').out, /^demo · plan · 0\/3 · next O1 · \[H\] 1$/)
+  assert.match(ds(other, 'triage').out, /Waits on the operator:\n- O3 Approve the PR \(repo\/demo;/)
+  assert.match(ds(other, 'triage').out, /Live dossiers:\n- demo: plan;/)
+  assert.doesNotMatch(ds(other, 'triage').out, /O100/)
+})
+
+test('the main checkout on main finds a dossier whose branch lives in a worktree', () => {
+  const cwd = repo()
+  process.env.CLAUDE_CODE_SESSION_ID = 's-home'
+  planned(cwd)
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  const other = otherRepo('unrelated')
+  sh(other, 'git switch -q main && git worktree add -q ../tree -b demo-lane-2')
+  assert.equal(sh(other, 'git branch --show-current'), 'main')
+  assert.match(ds(other, 'status').out, /^demo · plan · 0\/3/)
+  assert.match(ds(other, 'triage').out, /Live dossiers:\n- demo: plan;/)
+})
+
+test('a repo that holds no branch of the dossier shows nothing', () => {
+  const cwd = repo()
+  process.env.CLAUDE_CODE_SESSION_ID = 's-home'
+  planned(cwd)
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  const other = otherRepo('unrelated')
+  assert.equal(ds(other, 'status').out, '')
+  assert.doesNotMatch(ds(other, 'triage').out, /demo/)
+})
+
+test('a dossier is not borrowed when its own repo holds the branch', () => {
+  const cwd = repo()
+  process.env.CLAUDE_CODE_SESSION_ID = 's-home'
+  planned(cwd)
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  sh(cwd, 'git branch demo')
+  assert.equal(ds(otherRepo('demo'), 'status').out, '')
+})
+
+test('a garbage pin, a deleted repo and an unreadable dossier are skipped, never an error', () => {
+  const cwd = repo()
+  process.env.CLAUDE_CODE_SESSION_ID = 's-home'
+  planned(cwd)
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  const state = join(process.env.DS_STATE_DIR ?? '', 'sessions')
+  const gone = join(mkdtempSync(join(tmpdir(), 'ds-gone-')), 'x', '.scratchpad', 'dossier', '2026-11-14-demo')
+  const broken = join(mkdtempSync(join(tmpdir(), 'ds-bad-')), '.scratchpad', 'dossier', '2026-11-14-demo')
+  mkdirSync(join(broken, 'DOSSIER.md'), { recursive: true })
+  const notDir = join(mkdtempSync(join(tmpdir(), 'ds-file-')), '.scratchpad')
+  file(notDir, 'x')
+  file(join(state, 's-garbage'), 'not a path\n')
+  file(join(state, 's-gone'), `${gone}\n`)
+  file(join(state, 's-broken'), `${broken}\n`)
+  file(join(state, 's-file'), `${join(dirname(notDir), '.scratchpad', 'dossier', '2026-11-14-demo')}\n`)
+  mkdirSync(join(state, 's-dir'))
+  const other = otherRepo('demo')
+  assert.equal(ds(other, 'status').code, 0)
+  assert.match(ds(other, 'status').out, /^demo · plan/)
+  assert.equal(ds(other, 'triage').code, 0)
+  assert.match(ds(other, 'triage').out, /Live dossiers:\n- demo: plan;/)
+})
+
+test('a borrowed row names its repo in where', () => {
+  const cwd = repo()
+  process.env.CLAUDE_CODE_SESSION_ID = 's-home'
+  planned(cwd)
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  const other = otherRepo('demo')
+  const wait = JSON.parse(ds(other, 'triage', '--json').out).wait as { id: string; where: string }[]
+  assert.deepEqual(
+    wait.map((flag) => flag.where),
+    [`${basename(cwd)}/demo`],
+  )
+  assert.match(ds(other, 'triage').out, new RegExp(`\\(${basename(cwd)}/demo;`))
 })
