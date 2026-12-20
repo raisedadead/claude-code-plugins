@@ -26,11 +26,14 @@ pin() {
 WORKFLOW=.github/workflows/ci.yml
 NODE_PIN="$(pin "$WORKFLOW" "s/^ *node-version: '([0-9.]+)'$/\1/p" node)"
 SHELLCHECK_PIN="$(pin "$WORKFLOW" "s/^ *SHELLCHECK_VERSION: '(v[0-9.]+)'$/\1/p" shellcheck)"
+ACTIONLINT_PIN="$(pin "$WORKFLOW" "s/^ *ACTIONLINT_VERSION: '(v[0-9.]+)'$/\1/p" actionlint)"
+ZIZMOR_PIN="$(pin requirements-dev.txt 's/^zizmor==([0-9.]+)$/\1/p' zizmor)"
 
 if [[ ${CI:-} == true ]]; then
 	py=(python3)
 	claude=(claude)
 	ruff=(ruff)
+	zizmor=(zizmor)
 else
 	if [[ "$(node --version 2>/dev/null)" != "v$NODE_PIN" ]]; then
 		if ! command -v fnm >/dev/null || ! fnm exec --using "$NODE_PIN" -- node --version >/dev/null 2>&1; then
@@ -54,6 +57,7 @@ else
 	py=(uv run -q --no-project --python "$PYTHON_PIN" python)
 	claude=()
 	ruff=(uvx "ruff@$RUFF_PIN")
+	zizmor=(uvx "zizmor@$ZIZMOR_PIN")
 fi
 
 if [[ ${CI:-} != true && -z ${CI_LIST:-} && $job != tools ]]; then
@@ -143,6 +147,14 @@ shellcheck_at_pin() {
 	shellcheck -x -P SCRIPTDIR "$@"
 }
 
+actionlint_at_pin() {
+	if [[ "$(actionlint --version | sed -n 1p)" != "${ACTIONLINT_PIN#v}" ]]; then
+		printf 'actionlint is %s; CI runs %s\n' "$(actionlint --version | sed -n 1p)" "$ACTIONLINT_PIN"
+		return 1
+	fi
+	actionlint
+}
+
 every_test_named() {
 	local missing=0 test dir
 	while IFS= read -r test; do
@@ -215,6 +227,8 @@ if [[ $job == tools || $job == all ]]; then
 	step pipe-grep-test bash tools/test_pipe_grep.sh
 	step coverage-floor-test bash tools/test_coverage_floor.sh
 	step pipe-grep bash tools/pipe_grep.sh
+	step actionlint actionlint_at_pin
+	step zizmor "${zizmor[@]}" --offline --no-progress --persona pedantic .github/workflows
 fi
 
 if [[ $job == whetstone || $job == all ]]; then
