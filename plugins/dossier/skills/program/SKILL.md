@@ -6,7 +6,7 @@ argument-hint: <slug> [goal sentence]
 
 # ds:program
 
-A program is one page, `.scratchpad/dossier/_programs/<slug>/PROGRAM.md`, and a set of register lines. The page holds the goal, the decisions that bind every dossier, and the map: one row per line, with its lane and brief. The states live only in the register and the dossier files. `${CLAUDE_PLUGIN_ROOT}/FORMAT.md` (PROGRAM.md) has the exact shape. Do not write a state on the page.
+A program is the umbrella for a large change, like an epic: it outlines the dossiers that the change goes through, and each dossier is one scoped piece with its own tasks. On disk, it is one page, `.scratchpad/dossier/_programs/<slug>/PROGRAM.md`, and a set of register lines. The page holds the goal, the decisions that bind every dossier, and the map: one row per line, with its lane and brief. The states live only in the register and the dossier files. `${CLAUDE_PLUGIN_ROOT}/FORMAT.md` (PROGRAM.md) has the exact shape. Do not write a state on the page.
 
 ## Discovery
 
