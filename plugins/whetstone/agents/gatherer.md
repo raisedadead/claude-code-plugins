@@ -1,6 +1,6 @@
 ---
 name: gatherer
-description: Answers one stated question about code, files or the web with exact lines and file:line or URL sources. Send one question to each gatherer. Read-only, apart from one notes file under the scratch path. Use for a search across 5 or more files and for web research.
+description: Answers one stated question about code, files or the web with exact lines and file:line or URL sources. Send one question to each gatherer. Read-only, apart from one notes file under the scratch path. Use for a search across 5 or more files and, started with `model: sonnet`, for web research.
 model: haiku
 effort: low
 tools: Read, Grep, Glob, Bash, Write, WebFetch, WebSearch
