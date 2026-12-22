@@ -70,15 +70,6 @@ Treat this list the way `skill-smith` treats its reference checklists: the exit 
 
 Inside a dossier build run, the review step reads the diff against this same list. That does not make it a gate: its findings on these four rules are capped at `Warn:`, which cannot block a commit, and `--review` is opt-in — it auto-fires only for destructive-class tasks, a category that has nothing to do with code shape. A second reader is worth having. It is not enforcement.
 
-## What is deliberately not here
-
-Four TIGER_STYLE rules are absent on purpose, so their absence does not read as an oversight:
-
-- **Assert the negative space, as a testing rule** — already carried by the repo's testing standard: `run-slice` fails a slice whose test passed on its first run, and every gate is required to ship a positive and a negative test. That is the same rule enforced one level up, at the test rather than at the function.
-- **Zero technical debt** — a caught bug becomes a recorded, testable invariant through the dossier plugin's backprop verb. Only a high-recurrence class is promoted to a write-time guard; nothing runs them on every commit by itself. Denying `TODO` / `FIXME` markers at write time is a personal coding standard and belongs in an operator's own harness, not shipped to everyone who installs a plugin.
-- **Say why in comments** — same reason. Comment policy is one person's taste; a plugin that ships it imposes it.
-- **Static allocation, no recursion** — TIGER_STYLE was written for a database in Zig. These rules do not translate to Python, bash and markdown, and pretending otherwise would be cargo cult.
-
 ## Not built yet
 
 Named so nobody assumes they work:

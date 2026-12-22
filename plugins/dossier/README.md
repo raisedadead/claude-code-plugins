@@ -8,4 +8,4 @@ A **program** is the umbrella for a large change, like an epic: it outlines the 
 - Hook: at session start, after `/clear` and on resume, `ds triage --start` shows deferred rows that are now due, rows out of shape, and dossiers whose plan changed after its check. It shows nothing when there are none. It does not run after compaction.
 - Commands: `ds help`. File shapes: [`FORMAT.md`](FORMAT.md). How a dossier turn ends: [`TURN.md`](TURN.md).
 
-The plugin is built for one operator's rig. It names the whetstone agents (`whetstone:plan-checker`, `whetstone:reviewer`, `whetstone:gatherer`) and keeps its ID counter under `~/.local/state/ds/`. See [`ADAPTERS.md`](ADAPTERS.md).
+The plugin is built for one operator's rig. It names the whetstone agents (`whetstone:plan-checker`, `whetstone:reviewer`, `whetstone:gatherer`, `whetstone:whetstone-doubter`) and keeps its ID counter under `~/.local/state/ds/`. See [`ADAPTERS.md`](ADAPTERS.md).

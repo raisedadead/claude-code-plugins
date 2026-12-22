@@ -45,7 +45,7 @@ Attack the plan you were handed against the contract you were handed. One pass, 
 
 ## Output format
 
-Sharpest failure first, then the rest in priority order. Each finding is one line: the trigger, and the consequence. No fixes, no praise.
+Sharpest failure first, then the rest in priority order. Each finding is one line: the trigger, and the consequence. The caller owns the fixes.
 
 ```
 DOUBT: <FAILURES | NO FAILURE FOUND>

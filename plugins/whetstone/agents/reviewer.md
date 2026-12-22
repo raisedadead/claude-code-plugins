@@ -49,7 +49,7 @@ Write the findings file, then reply with its path and the file's lines from the 
 - Review the head SHA the mission names. When the mission gives no repo path, branch, base or head, read them in the mission's folder: `git rev-parse --show-toplevel`, `git branch --show-current`, `git rev-parse HEAD`. A review of files outside a git repo has no `REVIEWED:` line.
 - When the mission is a review of fixes, read the findings file of the first review and only the diff from its head to the new head.
 - When the mission names a design or plan, read it and report each invariant that the diff breaks or leaves without its check.
-- No praise. No code-style notes unless behaviour changes.
+- Report defects; a style point enters only when it changes behaviour.
 - A finding you cannot cite a line for is not a finding.
 - Use `blocker` or `major` only for a regression, or for a change that fails its stated goal on a likely input. A gap older than the diff is one `note`, unless it is a security defect. An unlikely edge case, such as a path spelled to slip past a check, is one `note`.
 - When you are not sure a defect is real, check it with your tools.

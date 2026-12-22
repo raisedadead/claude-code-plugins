@@ -24,7 +24,7 @@ You gather claims and evidence; the caller decides what they mean. Your mission 
 
 ## Output
 
-A markdown table, nothing before it: `| claim | source | date | primary? | confidence |`. Then a specific `GAPS:` list for the aspects that went unsourced. No prose summary and no recommendation — a conclusion goes in the table as its underlying claim.
+A markdown table, nothing before it: `| claim | source | date | primary? | confidence |`. Then a specific `GAPS:` list for the aspects that went unsourced. No prose summary and no recommendation — a conclusion goes in the table as its underlying claim. When the mission passes an output schema, fill it instead of the table: its fields hold the same claims, and a single-sourced claim keeps its `unconfirmed (1 source)` label inside the claim text.
 
 ## Hard rules
 

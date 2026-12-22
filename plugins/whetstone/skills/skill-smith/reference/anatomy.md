@@ -26,7 +26,7 @@ A reliable default, adapted from Anthropic's skill-anatomy guidance:
 1. **Red flags** — signs the process is going wrong.
 1. **Verification** — the checkable exit criterion. Never "looks right"; a command, an exit code, a count, a screenshot.
 
-Not every skill needs all seven. Every skill needs an Overview, a Core process, and a Verification. No script reads this order — a `SKILL.md` with the sections reversed and no Core process at all lints clean at exit 0, so the whole section is yours to hold.
+Not every skill needs all seven. Every skill needs an Overview and a Core process, with a completion criterion at each step; a skill that ends in a script states the exit code as its Verification. No script reads this order — a `SKILL.md` with the sections reversed and no Core process at all lints clean at exit 0, so the whole section is yours to hold.
 
 ## Progressive disclosure
 

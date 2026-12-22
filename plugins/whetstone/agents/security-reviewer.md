@@ -40,7 +40,7 @@ Write the findings file, then reply with its path and the file's lines from the 
 - Write only the findings file, at an absolute path under the scratch path: the file the pack names, else the path the mission gives. The host refuses a file name that starts with `report`, `summary`, `findings` or `analysis`; for such a path, write `check-<name>` in its folder and reply with that path. Change no other file.
 - Review the head SHA the mission names. When the mission gives no repo path, branch, base or head, read them in the mission's folder: `git rev-parse --show-toplevel`, `git branch --show-current`, `git rev-parse HEAD`.
 - When the mission is a review of fixes, read the findings file of the first review and only the diff from its head to the new head.
-- No praise. No code-style notes unless behaviour changes.
+- Report defects; a style point enters only when it changes behaviour.
 - A finding you cannot cite a line for is not a finding.
 - Use `blocker` or `major` only for a regression, or for a change that fails its stated goal on a likely input. A gap older than the diff is one `note`, unless it is a security defect. An unlikely edge case, such as a path spelled to slip past a check, is one `note`.
 - When you are not sure a defect is real, check it with your tools.

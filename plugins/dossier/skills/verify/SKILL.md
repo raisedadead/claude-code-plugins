@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Empirical fact-check for freshness-sensitive claims — versions, EOLs, package latest, GitHub Action SHAs, k8s apiVersions, AI model deprecations, image tags, or anything the model's training cutoff may have staled. Primary sources only. Runs on demand, anywhere. Invoke when user says "verify", "fact-check", "is this current", "/dossier:verify", "double check", or when reviewing freshness claims.
+description: Empirical fact-check of freshness-sensitive claims (versions, EOLs, package latest, GitHub Action SHAs, k8s apiVersions, AI model deprecations, image tags) against primary sources. Invoke when the user asks to verify or fact-check a claim, or asks whether something is still current.
 argument-hint: '[claim or topic; empty = fact-check previous response]'
 ---
 
