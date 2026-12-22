@@ -95,7 +95,7 @@ export function holdOf(root: string, dossier: Dossier): Row | undefined {
   return line && line.state !== 'now' && line.state !== 'next' ? line : undefined
 }
 
-function sessionsOf(dossier: Dossier): string[] {
+export function sessionsOf(dossier: Dossier): string[] {
   return readOr(sessionsFile(dossier))
     .split('\n')
     .map((line) => line.trim())
@@ -136,14 +136,28 @@ export function asDossier(dir: string): Dossier {
   return { dir, name, slug: name.replace(DATE, ''), file: join(dir, 'DOSSIER.md') }
 }
 
-export function liveDossiers(root: string): Dossier[] {
-  const home = dossierHome(root)
+function dossiersIn(home: string): Dossier[] {
   if (!existsSync(home)) return []
   return readdirSync(home, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && DATE.test(entry.name))
     .map((entry) => asDossier(join(home, entry.name)))
-    .filter((d) => existsSync(d.file) && header(read(d.file)).state !== 'done')
+    .filter((d) => existsSync(d.file))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function liveDossiers(root: string): Dossier[] {
+  return dossiersIn(dossierHome(root)).filter((d) => header(read(d.file)).state !== 'done')
+}
+
+export type Kept = Dossier & { archived: boolean }
+
+export function keptDossiers(root: string): Kept[] {
+  const home = dossierHome(root)
+  const open = dossiersIn(home).map((d) => ({ ...d, archived: false }))
+  const closed = dossiersIn(join(home, '_archive')).map((d) => ({ ...d, archived: true }))
+  const live = new Set(liveDossiers(root).map((d) => d.dir))
+  const rest = [...open.filter((d) => !live.has(d.dir)), ...closed].sort((a, b) => b.name.localeCompare(a.name))
+  return [...open.filter((d) => live.has(d.dir)), ...rest]
 }
 
 export type Borrowed = { root: string; dossier: Dossier }
@@ -212,7 +226,10 @@ export function resolveDossier(cwd: string, wanted?: string): Dossier {
   const root = ledgerRoot(cwd)
   const live = liveDossiers(root)
   for (const dossier of live) followShipRename(cwd, dossier)
-  const pick = wanted ?? process.env.DS_DOSSIER
+  return pickLive(cwd, live, wanted ?? process.env.DS_DOSSIER)
+}
+
+export function pickLive(cwd: string, live: Dossier[], pick?: string, same = (own: string, branch: string): boolean => own === branch): Dossier {
   if (pick) {
     const found = live.find((d) => d.name === pick || d.slug === pick)
     if (!found) throw new Refusal(`no live dossier named ${pick}; live: ${live.map((d) => d.slug).join(', ') || 'none'}`)
@@ -221,7 +238,7 @@ export function resolveDossier(cwd: string, wanted?: string): Dossier {
   const branch = currentBranch(cwd)
   const byBranch = live.filter((d) => {
     const own = header(read(d.file)).branch
-    return own && (branch === own || branch.startsWith(`${own}-lane-`))
+    return own && (same(own, branch) || branch.startsWith(`${own}-lane-`))
   })
   if (byBranch.length === 1 && byBranch[0]) return byBranch[0]
   const pinned = pinnedDossier(live)

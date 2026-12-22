@@ -129,7 +129,7 @@ The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`
 - `slug`, and `state`, the stage.
 - `rows`: the rows that are not `drop`. `done`: those in `done`.
 - `next`: the first ready agent row, as `<id> <title>`, as `ds triage` gives it; absent when none is ready or the dossier is held.
-- `pinned`: the dossier is the one that the `--session` session works on. A session has at most one pin. The plan, build and ship commands move it to their dossier: `new`, `check`, `pack plan`, `record plan`, `amend`, `anchors`, `next`, `mission`, `verify`, `done`, `integrate`, `pack review` and `record review` when they pick a dossier, `shape` and `ci`, also when the command refuses after it picks the dossier. A command that writes to a dossier moves it too: `add` and `log` to their dossier, and `set` to the dossier of the row (`tests/test_ds_rows.ts`). Reads (`handoff`, `turn`, `lint`, `lanes`, `path`, `status`, `rows`, `ship-args`, `program status`), `add --register`, `set` on a row of `OPEN-WORK.md`, `done` with `--cite`, which picks no dossier, `close` and `program close` do not move it. The pin ends when its dossier closes. Each pin writes the real path of the dossier folder as the first line of `~/.local/state/ds/sessions/<session id>`, and appends the session id to the dossier's `.sessions` file once. A first line that is not the folder of a live dossier pins nothing. With no `--session`, no dossier is pinned. After a `/clear`, the mod runs `ds pin --from <old session> --session <new session>`, which gives the new session the pin of the old one; an old session with no live pin gives none (`tests/register.test.ts`). A command that names no dossier, on a branch that names none, uses the pinned dossier of `DS_SESSION_ID` or, when unset, `CLAUDE_CODE_SESSION_ID`; with no pin and more than one live dossier, it exits 1 (`tests/test_ds_rows.ts`, `tests/test_portability.ts`).
+- `pinned`: the dossier is the one that the `--session` session works on. A session has at most one pin. The plan, build and ship commands move it to their dossier: `new`, `check`, `pack plan`, `record plan`, `amend`, `anchors`, `next`, `mission`, `verify`, `done`, `integrate`, `pack review` and `record review` when they pick a dossier, `shape` and `ci`, also when the command refuses after it picks the dossier. A command that writes to a dossier moves it too: `add` and `log` to their dossier, and `set` to the dossier of the row (`tests/test_ds_rows.ts`). Reads (`handoff`, `turn`, `lint`, `lanes`, `path`, `status`, `rows`, `show`, `ship-args`, `program status`), `add --register`, `set` on a row of `OPEN-WORK.md`, `done` with `--cite`, which picks no dossier, `close` and `program close` do not move it. The pin ends when its dossier closes. Each pin writes the real path of the dossier folder as the first line of `~/.local/state/ds/sessions/<session id>`, and appends the session id to the dossier's `.sessions` file once. A first line that is not the folder of a live dossier pins nothing. With no `--session`, no dossier is pinned. After a `/clear`, the mod runs `ds pin --from <old session> --session <new session>`, which gives the new session the pin of the old one; an old session with no live pin gives none (`tests/register.test.ts`). A command that names no dossier, on a branch that names none, uses the pinned dossier of `DS_SESSION_ID` or, when unset, `CLAUDE_CODE_SESSION_ID`; with no pin and more than one live dossier, it exits 1 (`tests/test_ds_rows.ts`, `tests/test_portability.ts`).
 - `needs`: the IDs of the rows that wait on the operator, by the rule of `ds status`. A held dossier has none.
 - `hold`: `{ id, state, tail, after }` of the dossier's own line, only when the dossier is held. `after` is true when the line waits on rows that are not done.
 - `items`: the rows that are not `done` or `drop`, in plan order, each `{ id, state, who, title, tail }`, with `note`, the text under its `### O<N>`, when it has one.
@@ -137,6 +137,31 @@ The rig reads `ds rows --json --session <id>`. It prints `{ "dossiers": [...] }`
 - `repo`: only on the pinned dossier when it is in another repo, or when `ds rows` runs outside a repo; it is that dossier's ledger root. A root that is gone or cannot be read, or a dossier that closed, is left out.
 
 `ds rows` writes nothing and pins nothing (`tests/test_ds_rows.ts`).
+
+## ds show
+
+`ds show [<slug>] --json` prints one dossier in full, live or archived, so that a reader parses no dossier file. It writes nothing and moves no pin (`tests/test_ds_show.ts`).
+
+A slug or a full `<date>-<slug>` name picks the dossier, also as `--dossier` or `DS_DOSSIER`. A full name wins over a slug. A slug that dossiers share picks the live one, else the newest. A name that no dossier has exits 1. With no name, it picks the live dossier as other commands do.
+
+A field with no source is an empty string, list or object, or is absent where this list says so.
+
+- `slug`, `name` (the folder name), `path` (the folder) and `archived` (the folder is under `_archive/`).
+- `title`: the `# ` heading; absent with none.
+- `header`: each header line as a key and a string.
+- `goal`, `scope`: the text of the section.
+- `decisions`: `{ n, text, date }` for each numbered line; `text` is the whole line without its number and date; no `date` with none.
+- `confirmed`: the text after `confirmed:`; absent with none.
+- `checks`: `{ name, command, expect, guard, rows, last, baseline }`. `last` is from `check.txt` and `baseline` from `baseline.txt`, each `{ ok, exit, at }`; `ok` is the verdict that the file holds, `at` is the UTC time of the newest run in the worklog, and each is absent with no result. `ds show` runs no check.
+- `badChecks`: the lint line of each check row out of shape.
+- `edges`: `{ text, refs }`. `commits`: the planned commits, `{ subject, rows, paths }`.
+- `rows`: each row of the plan, `done` and `drop` too, `{ id, state, who, title, tail }`, with `note` when it has one.
+- `badRows`: `{ line, text, why }` for each fault that `ds lint` reports in the Rows section.
+- `reviews`: `{ time, agent, verdict, base, head, findings }`, the records of the header branch in the review record of the repo where the command runs. Empty when the code is in another repo; the worklog keeps the `record review` lines.
+- `worklog`: `{ at, text }` for each `- ` line; no `at` on a line with no time.
+- `sessions`: the session ids of `.sessions`.
+
+A plan of an older shape prints the fields that it has.
 
 ## ds turn
 

@@ -10,6 +10,7 @@ export type PlanState = 'plan' | 'build' | 'ship' | 'done'
 export type Check = { name: string; command: string; expect: number; guard: boolean; rows: string[] }
 export type Commit = { subject: string; rows: string[]; paths: string[] }
 export type Edge = { text: string; refs: string[] }
+export type Decision = { n: number; text: string; date?: string }
 
 export const SUBJECT = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: \S/
 export const SUBJECT_MAX = 50
@@ -150,6 +151,19 @@ export function commits(text: string): Commit[] {
     rows: ids(rows),
     paths: paths.split(/\s+/).map(unquote).filter(Boolean),
   }))
+}
+
+export function decisions(text: string): Decision[] {
+  return section(text, 'Decisions')
+    .split('\n')
+    .flatMap((line) => {
+      const [, n, body = '', date] = /^(\d+)\. (.*?)(?: · (\d{4}-\d{2}-\d{2}))?\s*$/.exec(line) ?? []
+      return n ? [{ n: Number(n), text: body, ...(date ? { date } : {}) }] : []
+    })
+}
+
+export function confirmed(text: string): string | undefined {
+  return /^confirmed:[ \t]*(\S.*)$/m.exec(section(text, 'Decisions'))?.[1]?.trim()
 }
 
 export function edges(text: string): Edge[] {

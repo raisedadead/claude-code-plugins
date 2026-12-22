@@ -4,6 +4,7 @@ import { cmdCi, cmdHandoff, cmdRows, cmdStatus, cmdTurn } from './handoff.ts'
 import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdPin, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
 import { cmdProgramAdd, cmdProgramClose, cmdProgramNew, cmdProgramPause, cmdProgramResume, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
+import { cmdShow } from './show.ts'
 
 type Command = { run: (cwd: string, args: Args) => string; usage: string }
 
@@ -58,6 +59,11 @@ export const COMMANDS: Record<string, Command> = {
     run: cmdRows,
     usage:
       'rows --json [--session <id>]  JSON: each live dossier with its stage, counts, hold, the rows that wait on the operator and its open rows with their notes; pinned marks the one dossier that session works on, also from another repo or outside a repo; writes nothing',
+  },
+  show: {
+    run: cmdShow,
+    usage:
+      'show [<slug>] --json  JSON: one dossier in full, live or archived: plan sections, checks with their last results, rows with notes, reviews, worklog, sessions; a live dossier wins a shared slug, and a full dated name picks an archived one; writes nothing',
   },
   ci: { run: cmdCi, usage: 'ci  wait for the CI runs of the branch tip, pushed on the branch or on the base (exit 1: a run failed)' },
   path: { run: cmdPath, usage: 'path  the live dossier folder' },
