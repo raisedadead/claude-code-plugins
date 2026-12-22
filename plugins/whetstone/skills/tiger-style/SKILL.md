@@ -68,8 +68,6 @@ These are the TIGER_STYLE rules that need a reader. **Nothing enforces them.** T
 
 Treat this list the way `skill-smith` treats its reference checklists: the exit code is the gate, the checklist is the judgement, and the two are never described as the same thing.
 
-Inside a dossier build run, the review step reads the diff against this same list. That does not make it a gate: its findings on these four rules are capped at `Warn:`, which cannot block a commit, and `--review` is opt-in — it auto-fires only for destructive-class tasks, a category that has nothing to do with code shape. A second reader is worth having. It is not enforcement.
-
 ## Not built yet
 
 Named so nobody assumes they work:
@@ -82,7 +80,3 @@ Named so nobody assumes they work:
 ## Verification
 
 Done = `tiger-check` exits 0 or 2 **and** you have read the diff against the manual pass. Exit 1 is not done: a declared limit was exceeded.
-
-## Dossier breadcrumb
-
-In a repo with a live dossier ledger, record a non-clean verdict as one line with `ds log` — `tiger=block@<n>` or `tiger=nag@<n>`. A clean run writes nothing; a log that records every uneventful pass buries the events that matter. No dossier → skip, no-op: this skill ships no hooks and needs no dossier to run.

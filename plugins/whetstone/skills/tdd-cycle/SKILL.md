@@ -1,6 +1,6 @@
 ---
 name: tdd-cycle
-description: Drive one vertical slice of behaviour red-green-refactor, seam agreed before the first test. Use when the user asks to add a feature, fix a bug, write code test-first, says "TDD this", "red green refactor", or "write a failing test first". Inside a live dossier:build covenant, invoke dossier:build instead — it composes this skill's run-slice command as its RED/GREEN proof.
+description: Drive one vertical slice of behaviour red-green-refactor, seam agreed before the first test. Use when the user asks to add a feature, fix a bug, write code test-first, says "TDD this", "red green refactor", or "write a failing test first".
 ---
 
 # tdd-cycle — one slice, red before green
@@ -10,7 +10,7 @@ Test-first for ad-hoc work that no ledger is driving. Agree the seam, watch the 
 ## When to use
 
 - Adding a feature or fixing a bug where the test should define "done".
-- Any behaviour-bearing edit outside a `dossier:build` covenant. Under a covenant, `dossier:build` drives WHEN and WHAT and composes this skill's `run-slice` as its RED/GREEN proof (dossier ADAPTERS §whetstone); the §T row already fixes the seam, so the interview is skipped. One ledger drives one edit.
+- Any other edit that changes behaviour. In a dossier, `/dossier:build` decides which row comes next.
 
 ## The seam (agree it first)
 
@@ -59,7 +59,3 @@ Once GREEN and the suite passes, the slice is done. Cleanup and design improveme
 ## Verification
 
 Each slice: `run-slice red` exited 0 (the test genuinely failed first), then `run-slice green` and `run-slice full` exited 0. Three exit codes gate the slice.
-
-## Dossier breadcrumb
-
-In a repo with a live dossier ledger, record the verdict as one line with `ds log` (the host session reminds when applicable; the first live row is the current dossier). No dossier → skip: this skill ships no hooks and no dossier dependency.

@@ -46,7 +46,3 @@ Cycling a reviewer that lands nothing is motion. Naming it keeps it from reading
 ## Verification
 
 Done = the loop stopped at ≤ 3 cycles, every finding carries an `actionable` / `not-actionable` tag, and the outcome is one of: plan amended with the actionable findings, or an explicit `doubt theater` note. The cap and the classification are the gate; "let me think about it more" is a different activity.
-
-## Dossier breadcrumb
-
-In a repo with a live dossier ledger, record the verdict as one line with `ds log` (the host session reminds when applicable; the first live row is the current dossier). No dossier → skip: this skill ships no hooks and no dossier dependency.

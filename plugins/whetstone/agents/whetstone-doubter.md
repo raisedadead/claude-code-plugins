@@ -5,6 +5,7 @@ model: opus
 effort: high
 tools: Read, Grep, Glob, Write
 disallowedTools: Edit, NotebookEdit
+omitClaudeMd: true
 ---
 
 # whetstone-doubter — adversarial design reviewer

@@ -47,12 +47,7 @@ function nativeSkill(text: string, name: string): string {
     .replaceAll(' with SendMessage to correct', ' using the correction procedure above to correct')
   const paths =
     'For /skill: or automatic use, resolve relative bundled paths against the host-provided directory of this SKILL.md, not the project. Use absolute paths, shell-quote executables and keep the task’s working directory.'
-  const commands =
-    plugin === 'dossier'
-      ? ` For every \`ds\` command here and in linked instructions, use \`'${root}/bin/ds'\` instead of the ds on PATH.`
-      : body.includes('`ds log`')
-        ? ' For optional `ds log`, use the executable from the installed dossier-build skill, never PATH.'
-        : ''
+  const commands = plugin === 'dossier' ? ` For every \`ds\` command here and in linked instructions, use \`'${root}/bin/ds'\` instead of the ds on PATH.` : ''
   const limits = 'If a required agent, workflow, permission or rig tool is unavailable, stop and name it. Do not substitute another role or grant approval.'
   const rig = plugin === 'dossier' && name === 'ship' ? '\nThis package has no rig review hook. Follow the handoff after review; do not land here.' : ''
   return `---\nname: ${plugin}-${name}\ndescription: ${match[2]}\n---\n\n${paths}${commands}\n${limits}${delegation(body)}${rig}\n\n${body}`

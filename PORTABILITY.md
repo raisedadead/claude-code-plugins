@@ -193,7 +193,7 @@ flowchart TB
 - **Pi:** call `whetstone_verify_claims` with the same arguments. Without an active `web_fetch` tool, the adapter marks sources containing `http://` or `https://` as `UNRULED` and keeps local rulings in the batch. Use explicit URLs: a bare domain or publication title does not identify how the source was accessed.
 - **Example arguments:** `{"question":"Which default changed?","claims":[{"claim":"Retries default to two","source":"config.ts:18"}],"batch":5}`. Omit `claims` to gather first.
 
-A valid quote is required, not proof the quote is accurate. Verification is model-judgment. Keep the probes, notes and `grounding.md` required by [research-report](./plugins/whetstone/skills/research-report/SKILL.md). Correct anything other than `CONFIRMED` from its source or label it `UNVERIFIED:`. The adapter does not install deep-research, an advisor or a web provider.
+A valid quote is required, not proof the quote is accurate. Verification is model-judgment. Keep the probes, notes and `grounding.md` required by [research-report](./plugins/whetstone/skills/research-report/SKILL.md). Correct anything other than `CONFIRMED` from its source or label it `UNVERIFIED:`. The adapter does not install a web provider.
 
 ## Why can a passing review still need review?
 

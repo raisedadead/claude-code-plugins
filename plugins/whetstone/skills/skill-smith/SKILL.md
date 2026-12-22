@@ -46,9 +46,7 @@ Three things stay judgement calls. Before you write, read `reference/writing-for
 
 Done = `lint-skill <path>` exits 0 **and** you have read the change against all three references. The exit code is the gate; the checklists are the judgement.
 
-## Dossier breadcrumb
-
-In a repo with a live dossier ledger, record the verdict as one line with `ds log` (the host session reminds when applicable; the first live row is the current dossier). No dossier → skip: this skill has no dossier dependency. After an Edit or Write of a `skills/<name>/SKILL.md`, whetstone's PostToolUse hook runs the lint without the nesting-depth check and adds its lines as a reminder.
+After an Edit or Write of a `skills/<name>/SKILL.md`, whetstone's PostToolUse hook runs the lint without the nesting-depth check and adds its lines as a reminder.
 
 ## Claim check
 
