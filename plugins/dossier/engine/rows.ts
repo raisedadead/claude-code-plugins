@@ -64,6 +64,7 @@ export function trigger(tail: string): Trigger | undefined {
 export function shapeErrors(row: Row): string[] {
   const errors: string[] = []
   if ([...row.title].length > TITLE_MAX) errors.push(`title is over ${TITLE_MAX} characters`)
+  if (row.title.includes(' · ')) errors.push('title has " · ", which starts the tail; use a comma or a dash')
   if (/\*\*|`/.test(row.title)) errors.push('title has bold or code marks')
   if (OTHER_ID.test(row.title)) errors.push('title names another ID; put it in the tail or the notes')
   if (row.state === 'later' && !trigger(row.tail))

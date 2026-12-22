@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { header, planReady, rows as dossierRows } from './plan.ts'
-import { type Bad, isOpen, isPaused, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
+import { type Bad, isOpen, isPaused, needs, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
 import { run } from './sh.ts'
 import {
   archivedNames,
@@ -51,6 +51,16 @@ export function rowStates(root: string): Map<string, State> {
 export function firstReady(rows: Row[], states: ReadonlyMap<string, State>): Row | undefined {
   const pick = (state: State): Row | undefined => rows.find((r) => r.who === 'A' && r.state === state && ready(r, states))
   return pick('now') ?? pick('next')
+}
+
+export function stuckCause(row: Row, states: ReadonlyMap<string, State>): string | undefined {
+  if (!isOpen(row) || !/^after O\d/.test(row.tail)) return undefined
+  const ids = needs(row)
+  if (!ids) return 'the after tail is out of grammar: after O<n>[, O<m>]'
+  const missing = ids.find((id) => !states.has(id))
+  if (missing) return `${missing} is in no ledger`
+  const dropped = ids.find((id) => states.get(id) === 'drop')
+  return dropped ? `${dropped} is dropped` : undefined
 }
 
 export type Queue = { next?: Row; waiting: Row[]; blocked: Row[] }
@@ -109,6 +119,8 @@ export function triage(root: string, borrowed: Borrowed[] = []): Triage {
       if (isPaused(row)) out.paused.push({ ...flag, why: row.tail })
       else if (!hold && waitsOnOperator(row, states)) out.wait.push({ ...flag, why: row.tail || 'waits on the operator' })
       else if (!hold && waits && isOpen(row) && !ready(row, states)) out.blocked.push({ ...flag, why: row.tail })
+      const stuck = hold ? undefined : stuckCause(row, states)
+      if (stuck) out.shape.push({ ...flag, why: `${row.tail}: ${stuck}` })
       if (row.state === 'later') {
         const why = fired(row, source.root)
         if (why) out.due.push({ ...flag, why })

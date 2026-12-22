@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { commitsIn, fixupTarget, landedOn, REVIEWER, reviewedBy, reviews, sameBranch } from '../engine/branch.ts'
 import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '../engine/plan.ts'
 import { ready, type State, waitsOnOperator } from '../engine/rows.ts'
-import { firstReady, queueOf, rowStates } from '../engine/triage.ts'
+import { firstReady, queueOf, rowStates, stuckCause } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
 import { borrowedHere, currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, pinOf, read, workTree, worklog } from '../engine/store.ts'
 import { type Args, checkedText, dossierOf, flag, lastPlanCheck, rowsOf, scopeMoved, workOn } from './plan.ts'
@@ -86,7 +86,13 @@ export function cmdHandoff(cwd: string, args: Args): string {
   const open = (r: (typeof all)[number]) => r.state === 'now' || r.state === 'next'
   const step = next ? 'next: /dossier:build' : blocked.length ? undefined : shipStep(workTree(cwd), dossier, head, all.some(open))
   if (step) out.push(step)
-  if (!out.length) out.push(...blocked.map((r) => `blocked: ${r.id} ${r.title} · ${r.tail}`))
+  if (!out.length)
+    out.push(
+      ...blocked.map((r) => {
+        const stuck = stuckCause(r, states)
+        return `blocked: ${r.id} ${r.title} · ${r.tail}${stuck ? ` (${stuck})` : ''}`
+      }),
+    )
   return out.join('\n')
 }
 

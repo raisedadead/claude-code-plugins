@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'vitest'
 import { LATER_HEAD } from '../engine/triage.ts'
-import { ds, file, planned, repo, sh } from './kit.ts'
+import { checkedPlan, ds, file, planned, repo, sh } from './kit.ts'
 
 const REGISTER = `# Open work
 
@@ -118,4 +118,25 @@ test('a quiet repo says so', () => {
   const cwd = repo()
   assert.equal(ds(cwd, 'triage').out, 'Nothing is hanging and no dossier is live.')
   assert.equal(sh(cwd, 'ls .scratchpad'), 'LATER.md')
+})
+
+test('triage flags an after tail that names a dropped row, a missing row, or misses the grammar', () => {
+  const cwd = repo()
+  checkedPlan(cwd)
+  ds(cwd, 'anchors')
+  ds(cwd, 'set', 'O1', 'wait', 'after O99')
+  ds(cwd, 'set', 'O2', 'drop', 'not needed')
+  ds(cwd, 'set', 'O3', 'wait', 'after O1 approval')
+  file(
+    join(cwd, '.scratchpad/OPEN-WORK.md'),
+    '# Open work\n\n## Rows\n\n- O50 next A Needs the dropped one · after O2\n- O51 next A Needs a ready one\n\n## Notes\n',
+  )
+  const shape = JSON.parse(ds(cwd, 'triage', '--json').out).shape as { id: string; why: string }[]
+  const why = (id: string) => shape.find((flag) => flag.id === id)?.why
+  assert.match(why('O1') ?? '', /after O99: O99 is in no ledger/)
+  assert.match(why('O3') ?? '', /after O1 approval: the after tail is out of grammar/)
+  assert.match(why('O50') ?? '', /after O2: O2 is dropped/)
+  assert.equal(why('O51'), undefined, 'a row with no after tail is not flagged')
+  assert.match(ds(cwd, 'triage').out, /Out of shape:\n(- .*\n)*- O1 Add the b module \(demo; after O99: O99 is in no ledger\)/)
+  assert.match(ds(cwd, 'handoff').out, /blocked: O1 Add the b module · after O99 \(O99 is in no ledger\)/)
 })

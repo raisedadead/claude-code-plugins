@@ -150,3 +150,11 @@ test('a dossier row in a planned commit closes only through verify', () => {
     assert.equal(ds(cwd, 'set', 'O1', state ?? '', tail ?? '').code, 0, state)
   }
 })
+
+test('a title with " · " is out of shape, so ds add refuses it', () => {
+  const cwd = repo()
+  const refused = ds(cwd, 'add', 'Fix a · b', '--register')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /title has " · "/)
+  assert.equal(ds(cwd, 'add', 'Fix a, b', '--register').code, 0)
+})
