@@ -180,6 +180,21 @@ test('set --who changes who a row waits on (I5)', () => {
   assert.equal(ds(cwd, 'set', 'O7', 'wait', '--who', 'Z').code, 2)
 })
 
+test('set from wait H to next needs --who', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, '# Open work\n\n## Rows\n\n- O7 wait H Ask the operator · answer on X\n- O8 wait A Wait for a build · after O7\n')
+  const refused = ds(cwd, 'set', 'O7', 'next')
+  assert.equal(refused.code, 2)
+  assert.match(refused.err, /say who works it now: --who A or --who H/)
+  assert.match(file(open), /^- O7 wait H Ask the operator · answer on X$/m, 'a refusal writes nothing')
+  assert.equal(ds(cwd, 'set', 'O7', 'now').code, 2)
+  assert.equal(ds(cwd, 'set', 'O8', 'next').out, '- O8 next A Wait for a build', 'a wait A row needs no --who')
+  assert.equal(ds(cwd, 'set', 'O7', 'next', '--who', 'A').out, '- O7 next A Ask the operator')
+  assert.equal(ds(cwd, 'set', 'O7', 'wait', 'answer on X', '--who', 'H').code, 0)
+  assert.equal(ds(cwd, 'set', 'O7', 'done', 'answered').code, 0, 'a move to done needs no --who')
+})
+
 test('close sets the dossier row to done in the register (I6)', () => {
   const cwd = repo()
   const path = planned(cwd)

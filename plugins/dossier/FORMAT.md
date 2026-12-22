@@ -43,6 +43,7 @@ The ledger lives in the main checkout. A `ds` command run in a linked worktree r
 ```
 
 - The fields are the ID, the state, who (`A` agent, `H` operator), the title, then a tail after ` · `.
+- `ds set` moves a `wait H` row to `now` or `next` only with `--who A` or `--who H`: the old owner is not kept when a wait ends.
 - States: `now`, `next`, `wait` (waits on the operator, or on the rows its `after` tail names), `later` (deferred), `done` (the tail is the commit or the decision), `drop` (the tail is the reason).
 - A title is at most 80 characters, with no bold, no code marks, no ` · ` and no other IDs. Detail goes under `## Notes` as `### O<N>`.
 - The order of the rows in a plan is the build order. A row that needs other rows starts its tail with `after O<N>` (`after O601, O602` for more), naming rows of the same ledger. A reason can follow after `; `. It is ready when each named row is `done`; a tail that starts `after O` and a digit and misses this form is never ready.

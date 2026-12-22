@@ -156,6 +156,8 @@ export function setState(root: string, id: string, state: State, tail?: string, 
   if (!STATES.includes(state)) throw new Refusal(`state must be one of ${STATES.join(', ')}`, 2)
   if (who !== undefined && who !== 'A' && who !== 'H') throw new Refusal('who must be A or H', 2)
   const { file, row } = findRow(root, id)
+  if (row.state === 'wait' && row.who === 'H' && (state === 'now' || state === 'next') && who === undefined)
+    throw new Refusal('say who works it now: --who A or --who H', 2)
   const next = checked({ ...row, state, who: (who as Who | undefined) ?? row.who, tail: deferred(state, tail ?? (state === row.state ? row.tail : '')) })
   write(file, setRow(read(file), row, formatRow(next)))
   logFor(root, file, `set ${formatRow(next).slice(2)}`)
