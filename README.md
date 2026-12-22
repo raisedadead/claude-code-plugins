@@ -35,7 +35,7 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 
 | Command             | What it does                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `/dossier:plan`     | Opens a dossier and writes its plan with you: goal, scope, decisions, rows, checks, commits. One fresh agent checks the plan, and the author rules on each finding. |
+| `/dossier:plan`     | Opens a dossier and writes its plan with you: goal, scope, decisions, rows, checks, commits. One fresh agent checks a plan with a risky step, and the author rules on each block. |
 | `/dossier:build`    | Builds the rows of a checked plan, one row at a time, each in its planned commit. `--auto` goes on until no agent row is ready.        |
 | `/dossier:ship`     | One review of the branch, the fixup commits folded into the planned commits, the landing, then the CI watch.                         |
 | `/dossier:close`    | Closes the dossier, moves the rows that wait to the register, and archives the folder.                                               |

@@ -32,7 +32,9 @@ test('a recorded review does not narrow the next pack', () => {
   assert.match(next, /## Diff from main/)
   const findings = join(cwd, '.scratchpad/r.md')
   file(findings, 'src/two.ts:1: major: it breaks. Fix.\nVERDICT: CHANGES\n')
-  assert.equal(ds(cwd, 'record', 'review', findings).code, 1)
+  const changes = ds(cwd, 'record', 'review', findings)
+  assert.equal(changes.code, 1)
+  assert.match(changes.err, /fix each accepted finding with a fixup! commit/)
 })
 
 test('a pack for any review agent holds the diff from the merge base, whatever reviews.jsonl records', () => {

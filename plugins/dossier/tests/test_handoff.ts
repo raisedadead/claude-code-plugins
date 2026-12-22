@@ -92,7 +92,7 @@ test('a plan names what it still needs before the build', () => {
   file(findings, 'Checks: block: x\nVERDICT: CHANGES\n')
   ds(cwd, 'pack', 'plan')
   ds(cwd, 'record', 'plan', findings)
-  const rule = `next: /dossier:plan — rule on each finding of ${findings}, then ds amend <rulings file>`
+  const rule = `next: /dossier:plan — rule on each block of ${findings}, then ds amend <rulings file>`
   assert.equal(ds(cwd, 'handoff').out, rule)
   ds(cwd, 'record', 'plan', findings)
   assert.equal(ds(cwd, 'handoff').out, rule, 'a second CHANGES is no stop')
@@ -118,6 +118,8 @@ test('a plan names what it still needs before the build', () => {
   file(path, file(path).replace('## Commits', '## Commitz'))
   assert.match(ds(cwd, 'handoff').out, /^next: \/dossier:plan — ds lint has \d+ problems$/)
 })
+
+const CUTS = 'next: /dossier:plan — rule on the subtraction cuts, then ds log "subtract: ..."'
 
 function writeThree(cwd: string): string {
   const path = planned(cwd)
@@ -163,7 +165,7 @@ test('turn: go when the step may start, else stop with the card steps', () => {
   assert.match(ds(cwd, 'turn').out, /^blocked: O1 [^\n]*\nblocked: O2 [^\n]*\nturn: stop$/, 'blocked rows get no card')
   const big = repo()
   threeCommits(big)
-  assert.equal(ds(big, 'turn').out, 'operator: pick the subtraction cuts; then ds log "subtract: ..."\nturn: stop\ndecide: the subtraction cuts')
+  assert.equal(ds(big, 'turn').out, `${CUTS}\nturn: go\ncard: /dossier:plan`, 'the session rules on the cuts')
 })
 
 test('handoff asks for the subtraction cuts only on a plan of three or more commits', () => {
@@ -174,7 +176,7 @@ test('handoff asks for the subtraction cuts only on a plan of three or more comm
   assert.equal(ds(cwd, 'handoff').out, 'operator: O2 Add the c module · ds verify failed twice\noperator: O3 Approve the PR\nnext: /dossier:build')
   const big = repo()
   threeCommits(big)
-  assert.equal(ds(big, 'handoff').out, 'operator: pick the subtraction cuts; then ds log "subtract: ..."', 'three commits')
+  assert.equal(ds(big, 'handoff').out, CUTS, 'three commits')
   subtracted(big)
   assert.equal(ds(big, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build')
 })
@@ -184,7 +186,7 @@ test('three commits with no plan check: the cuts are asked for once, and a taken
   const path = writeThree(cwd)
   file(path, file(path).replace('- O3 wait H Approve the PR\n', '').replace('checked: -', 'checked: -\ncheck: no - each step can be undone'))
   ds(cwd, 'check', '--baseline')
-  assert.match(ds(cwd, 'handoff').out, /subtraction cuts/)
+  assert.equal(ds(cwd, 'handoff').out, CUTS)
   assert.equal(ds(cwd, 'pack', 'plan').code, 0)
   file(
     path,
@@ -203,7 +205,7 @@ test('three commits with no plan check: the cuts are asked for once, and a taken
 test('the subtraction gate holds only while the dossier is in plan', () => {
   const cwd = repo()
   threeCommits(cwd)
-  assert.match(ds(cwd, 'handoff').out, /^operator: pick the subtraction cuts/)
+  assert.equal(ds(cwd, 'handoff').out, CUTS)
   ds(cwd, 'anchors')
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build')
 })

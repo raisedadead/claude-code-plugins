@@ -25,7 +25,7 @@ function planStep(cwd: string, dossier: Dossier, text: string): string {
   if (!last) return 'next: /dossier:plan — ds pack plan and the plan check'
   if (!checkedText(dossier)) return 'next: /dossier:plan — ds kept no checked text of this plan: ds pack plan and a fresh plan check'
   if (scopeMoved(dossier, text)) return 'next: /dossier:plan — the Goal or the Scope changed: ds pack plan and a fresh plan check'
-  if (!last.ruled) return `next: /dossier:plan — rule on each finding of ${last.findings}, then ds amend <rulings file>`
+  if (!last.ruled) return `next: /dossier:plan — rule on each block of ${last.findings}, then ds amend <rulings file>`
   return 'next: /dossier:plan — the plan changed after its check: ds amend <notes file>'
 }
 
@@ -73,7 +73,7 @@ export function cmdHandoff(cwd: string, args: Args): string {
   const head = header(text)
   if (!planReady(text, worklog(dossier))) return planStep(cwd, dossier, text)
   if (head.state === 'plan' && needsCutPass(text) && !worklog(dossier).some((line) => line.includes(' subtract: ')))
-    return 'operator: pick the subtraction cuts; then ds log "subtract: ..."'
+    return 'next: /dossier:plan — rule on the subtraction cuts, then ds log "subtract: ..."'
   const all = rowsOf(dossier)
   const states = rowStates(ledgerRoot(cwd))
   const { next, waiting, blocked } = queueOf(all, states)
@@ -91,12 +91,9 @@ export function cmdHandoff(cwd: string, args: Args): string {
   return out.join('\n')
 }
 
-const CUTS = 'operator: pick the subtraction cuts; '
-
 export function cmdTurn(cwd: string, args: Args): string {
   const lines = cmdHandoff(cwd, args).split('\n')
   const tail = (prefix: string) => lines.filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length))
-  if (lines.some((l) => l.startsWith(CUTS))) return [...lines, 'turn: stop', 'decide: the subtraction cuts'].join('\n')
   const operators = tail('operator: ')
   const step = [...tail('next: '), ...tail('close: ')].map((s) => s.split(' — ')[0] ?? s)
   const cards = [...operators.map((o) => `[H] ${o}`), ...tail('held: ').map((h) => h.split('resume: ')[1] ?? h), ...step]

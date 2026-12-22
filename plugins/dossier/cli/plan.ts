@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { defaultBase, globMatch } from '../engine/branch.ts'
 import { appendRow, type Check, checks, commits, header, lint, planHash, rows, section, setHeader, setRow, spanRows, template } from '../engine/plan.ts'
-import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
+import { formatRow, isPaused, needs, type Row, type State, STATES, shapeErrors, type Who } from '../engine/rows.ts'
 import { CHECK_LANE, hasDossier, mapsNaming, pausedBy, resumeHint } from '../engine/program.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
@@ -399,21 +399,13 @@ export function cmdRecordPlan(cwd: string, args: Args): string {
     return `PLAN CHECK: PASS ${hash}`
   }
   const count = (kind: Finding['kind']) => found.filter((f) => f.kind === kind).length
-  const head = `PLAN CHECK: CHANGES, ${count('block')} block and ${count('note')} note lines. Rule on each one, then run ds amend <rulings file>: ${path}`
+  const head = `PLAN CHECK: CHANGES, ${count('block')} block and ${count('note')} note lines. Rule on each block, then run ds amend <rulings file>: ${path}`
   throw new Refusal([head, ...found.map((f) => `${f.kind} ${f.n}: ${f.line}`)].join('\n'))
 }
 
-const RULING_FORM = '"block <n>: fixed|refused: <what shows it>" or "note <n>: taken: <why>|row O<id>|dropped: <reason>"'
-
-function unruled(root: string, findings: Finding[], rulings: string): string[] {
-  const ruled = (f: Finding): boolean => {
-    const found = new RegExp(`^\\s*(?:[-*]\\s*)?${f.kind} ${f.n}: (fixed: \\S|refused: \\S|taken: \\S|dropped: \\S|row (O\\d+)\\b)`, 'm').exec(rulings)
-    if (!found) return false
-    const verb = (found[1] ?? '').split(/[: ]/)[0] ?? ''
-    if (!(f.kind === 'block' ? ['fixed', 'refused'] : ['taken', 'dropped', 'row']).includes(verb)) return false
-    return !found[2] || rowFiles(root).some((file) => scanRows(read(file)).rows.some((row) => row.id === found[2]))
-  }
-  return findings.filter((f) => !ruled(f)).map((f) => `${f.kind} ${f.n}`)
+function unruled(findings: Finding[], rulings: string): string[] {
+  const ruled = (f: Finding): boolean => new RegExp(`^\\s*(?:[-*]\\s*)?block ${f.n}: (?:fixed|refused): \\S`, 'm').test(rulings)
+  return findings.filter((f) => f.kind === 'block' && !ruled(f)).map((f) => `block ${f.n}`)
 }
 
 export function cmdAmend(cwd: string, args: Args): string {
@@ -436,8 +428,8 @@ export function cmdAmend(cwd: string, args: Args): string {
     if (!existsSync(last.findings)) throw new Refusal(`the findings file ${last.findings} is gone; run ds pack plan and a fresh plan check`)
     const found = findingsOf(read(last.findings))
     if (!found.length) throw new Refusal(`the findings file ${last.findings} ${NO_FINDING}; run ds pack plan and a fresh plan check`)
-    const open = unruled(ledgerRoot(cwd), found, rulings)
-    if (open.length) throw new Refusal(`no ruling for: ${open.join(', ')}. Each finding needs one line: ${RULING_FORM}`)
+    const open = unruled(found, rulings)
+    if (open.length) throw new Refusal(`no ruling for: ${open.join(', ')}. Each block needs one line: "block <n>: fixed|refused: <what shows it>"`)
   } else if (!rulings.trim()) throw new Refusal('the notes file is empty; say what changed and why')
   const kept = join(dossier.dir, 'rulings.md')
   write(kept, `${readOr(kept, `# Rulings: ${dossier.slug}\n`).trimEnd()}\n\n## ${now()} ${hash}\n\n${rulings.trim()}`)

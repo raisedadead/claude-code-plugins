@@ -125,7 +125,8 @@ export function cmdRecordReview(cwd: string, args: Args): string {
     log(dossier, `record review ${verdict} ${treeOf(workTree(cwd)).slice(0, 12)} ${path}`)
     if (verdict === 'PASS') write(dossier.file, setHeader(read(dossier.file), 'state', 'ship'))
   }
-  if (verdict === 'CHANGES') throw new Refusal(`REVIEW: CHANGES; turn the accepted findings into rows: ${path}`)
+  if (verdict === 'CHANGES')
+    throw new Refusal(`REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done row, or add a row for a new file or design: ${path}`)
   return dossier ? 'REVIEW: PASS; state is ship' : 'REVIEW: PASS'
 }
 

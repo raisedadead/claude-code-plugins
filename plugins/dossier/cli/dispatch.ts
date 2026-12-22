@@ -27,7 +27,7 @@ export const COMMANDS: Record<string, Command> = {
   },
   'pack plan': { run: cmdPackPlan, usage: 'pack plan  one file for the plan checker' },
   'record plan': { run: cmdRecordPlan, usage: 'record plan <findings>  store the plan check verdict and the checked text (exit 1: CHANGES)' },
-  amend: { run: cmdAmend, usage: 'amend <rulings>  check the plan again by code after a ruling on each finding, or after an edit' },
+  amend: { run: cmdAmend, usage: 'amend <rulings>  check the plan again by code after a ruling on each block, or after an edit' },
   anchors: { run: cmdAnchors, usage: 'anchors  one empty commit per planned commit, on the dossier branch' },
   lanes: { run: cmdLanes, usage: 'lanes [--json]  planned commits grouped by paths that do not overlap' },
   next: { run: cmdNext, usage: 'next  the next ready agent row (exit 3: none is ready; exit 4: none left)' },

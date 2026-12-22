@@ -47,7 +47,7 @@ test('a one-commit plan with no open operator row is ready from its green baseli
   file(big, small(file(big)))
   ds(recorded, 'check', '--baseline')
   assert.match(ds(recorded, 'next').err, NOT_READY, 'a recorded plan check keeps the checked path')
-  assert.match(ds(recorded, 'handoff').out, /rule on each finding/)
+  assert.match(ds(recorded, 'handoff').out, /rule on each block/)
 })
 
 const check = (text: string, value: string): string => text.replace(/^checked: -$/m, `checked: -\ncheck: ${value}`)
@@ -270,12 +270,12 @@ function changes(cwd: string): { path: string; findings: string; rulings: string
   return { path, findings, rulings }
 }
 
-test('a CHANGES verdict asks for a ruling on each finding, and a second record is one more check, not a stop', () => {
+test('a CHANGES verdict asks for a ruling on each block, and a second record is one more check, not a stop', () => {
   const cwd = repo()
   const { path, findings } = changes(cwd)
   const first = ds(cwd, 'record', 'plan', findings)
   assert.equal(first.code, 1)
-  assert.match(first.err, /PLAN CHECK: CHANGES, 2 block and 3 note lines\. Rule on each one, then run ds amend <rulings file>/)
+  assert.match(first.err, /PLAN CHECK: CHANGES, 2 block and 3 note lines\. Rule on each block, then run ds amend <rulings file>/)
   assert.match(
     first.err,
     /\nblock 1: pack-plan\.md:44 .*\nblock 2: Checks c-exists: .*\nnote 1: Notes O1: .*\nnote 2: .*\nnote 3: docs: note: no doc names b\.$/,
@@ -302,22 +302,19 @@ test('a finding line can start with a list marker or a bold label, and a CHANGES
   assert.equal(file(log), before)
 })
 
-test('amend takes a ruling for each finding and then stamps the plan', () => {
+test('amend takes a ruling for each block and then stamps the plan', () => {
   const cwd = repo()
   const { path, findings, rulings } = changes(cwd)
   assert.equal(ds(cwd, 'amend').code, 2)
   file(rulings, RULINGS)
   assert.match(ds(cwd, 'amend', rulings).err, /no plan check yet/)
   ds(cwd, 'record', 'plan', findings)
-  file(
-    rulings,
-    RULINGS.replace('- block 2: refused: Scope line 2 names lib/\n', '').replace('row O3', 'row O77').replace('taken: the export is what ships', 'taken'),
-  )
+  file(rulings, RULINGS.replace('- block 2: refused: Scope line 2 names lib/\n', '').replace('block 1: fixed:', 'block 1: taken:'))
   const short = ds(cwd, 'amend', rulings)
   assert.equal(short.code, 1)
-  assert.match(short.err, /no ruling for: block 2, note 2, note 3\./)
+  assert.match(short.err, /no ruling for: block 1, block 2\./)
   assert.match(short.err, /block <n>: fixed\|refused: <what shows it>/)
-  file(rulings, RULINGS)
+  file(rulings, RULINGS.replace(/^- note .*\n/gm, ''))
   const done = ds(cwd, 'amend', rulings)
   assert.equal(done.code, 0, done.err)
   assert.match(done.out, /^PLAN: amended [0-9a-f]{12}$/)
