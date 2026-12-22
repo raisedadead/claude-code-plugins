@@ -60,6 +60,33 @@ test('triage writes the later view, but never over a hand-written LATER.md', () 
   assert.equal(JSON.parse(ds(cwd, 'triage', '--json').out).wait[0].id, 'O10')
 })
 
+test('triage --json names the lines on the map of each live program, and the text stays the same', () => {
+  const cwd = repo()
+  file(join(cwd, '.scratchpad/OPEN-WORK.md'), REGISTER.replace('- O10', '- O9 next A Small one\n- O10'))
+  const mapped = () => JSON.parse(ds(cwd, 'triage', '--json').out).mapped
+  const text = () => [ds(cwd, 'triage').out, ds(cwd, 'triage', '--start').out]
+  assert.deepEqual(mapped(), [])
+  const before = text()
+
+  for (const [slug, ids] of [
+    ['one', ['O16', 'O11']],
+    ['two', ['O11', 'O10', 'O9']],
+  ] as const) {
+    const page = ds(cwd, 'program', 'new', slug, slug).out
+
+    for (const id of ids) assert.equal(ds(cwd, 'program', 'add', slug, '--line', id, '--brief', 'Goal. done when it holds').code, 0)
+    file(page, file(page).replace('\n\n## Notes', '\n| soon |  | Not a line. done when never |\n\n## Notes'))
+  }
+
+  file(
+    join(cwd, '.scratchpad/dossier/_programs/_archive/old/PROGRAM.md'),
+    '# Program: old\n\n## Map\n\n| line | lane | brief |\n|---|---|---|\n| O12 |  | Old. done when gone |\n',
+  )
+  assert.deepEqual(mapped(), ['O9', 'O10', 'O11', 'O16'])
+  assert.deepEqual(text(), before)
+  assert.match(before[1] ?? '', /Deferred and now due:\n- O11 Re-read the spend/)
+})
+
 type Held = { slug: string; state: string; next?: string; hold?: { id: string; state: string; tail: string } }
 const liveOf = (cwd: string): Held[] => JSON.parse(ds(cwd, 'triage', '--json').out).live
 

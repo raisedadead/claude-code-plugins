@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { header, planReady, rows as dossierRows } from './plan.ts'
-import { type Bad, isOpen, isPaused, needs, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
+import { mapLines, programFile, programs } from './program.ts'
+import { type Bad, idNumber, isOpen, isPaused, needs, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
 import { run } from './sh.ts'
 import {
   archivedNames,
@@ -23,7 +24,7 @@ import {
 export type Flag = { id: string; title: string; where: string; why: string }
 export type Hold = { id: string; state: string; tail: string }
 export type Live = { slug: string; state: string; counts: Record<string, number>; next?: string; hold?: Hold; replan: boolean }
-export type Triage = { wait: Flag[]; blocked: Flag[]; paused: Flag[]; due: Flag[]; stale: Flag[]; shape: Flag[]; live: Live[] }
+export type Triage = { wait: Flag[]; blocked: Flag[]; paused: Flag[]; due: Flag[]; stale: Flag[]; shape: Flag[]; live: Live[]; mapped: string[] }
 
 const STALE_DAYS = 3
 export const LATER_HEAD = '<!-- Written by ds triage from the later rows. Edits here are lost. -->'
@@ -98,8 +99,14 @@ function lastTouch(lines: string[], id: string): string | undefined {
   return hit?.slice(2, 12)
 }
 
+function mappedIds(root: string): string[] {
+  const named = programs(root).flatMap((slug) => mapLines(read(programFile(root, slug))).map((line) => line.id))
+
+  return [...new Set(named.filter((id) => /^O\d+$/.test(id)))].sort((a, b) => idNumber(a) - idNumber(b))
+}
+
 export function triage(root: string, borrowed: Borrowed[] = []): Triage {
-  const out: Triage = { wait: [], blocked: [], paused: [], due: [], stale: [], shape: [], live: [] }
+  const out: Triage = { wait: [], blocked: [], paused: [], due: [], stale: [], shape: [], live: [], mapped: mappedIds(root) }
   const known = new Map<string, Map<string, State>>()
   const sources: { root: string; where: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier?: Dossier }[] = [
     { root, where: 'OPEN-WORK.md', ...registerRows(root) },
