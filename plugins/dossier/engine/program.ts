@@ -1,7 +1,14 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { replaceSection, section, table } from './plan.ts'
-import { dossierHome } from './store.ts'
+import { header, replaceSection, section, table } from './plan.ts'
+import { dossierHome, ledgerFiles, read, registerFile } from './store.ts'
+
+export const CHECK_LANE = 'check'
+export const RESULT = /\bdone when\s+(\S.*)$/i
+
+export function hasDossier(root: string, id: string): boolean {
+  return ledgerFiles(root).some((file) => file !== registerFile(root) && header(read(file)).row === id)
+}
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/
 export type MapLine = { id: string; lane: string; brief: string }
@@ -24,6 +31,10 @@ export function page(title: string): string {
 
 export function mapLines(text: string): MapLine[] {
   return table(section(text, 'Map')).map(([id = '', lane = '', brief = '']) => ({ id, lane, brief }))
+}
+
+export function mapsNaming(root: string, id: string): MapLine[] {
+  return programs(root).flatMap((slug) => mapLines(read(programFile(root, slug))).filter((line) => line.id === id))
 }
 
 const cell = (text: string): string => text.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|')

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { appendRow, header, rows } from '../engine/plan.ts'
-import { addMapLine, mapLines, page, programArchive, programFile, programs, SLUG } from '../engine/program.ts'
+import { addMapLine, CHECK_LANE, hasDossier, mapLines, page, programArchive, programFile, programs, RESULT, SLUG } from '../engine/program.ts'
 import { formatRow, isPaused, needs, type Row, waitsOnOperator, type Who } from '../engine/rows.ts'
 import { Refusal } from '../engine/sh.ts'
 import { type Dossier, ledgerFiles, ledgerRoot, liveDossiers, now, read, readOr, REGISTER_HEAD, registerFile, takeId, write } from '../engine/store.ts'
@@ -11,7 +11,7 @@ import { type Args, checked, flag } from './plan.ts'
 
 const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
-type View = { slug: string; state: 'paused' | 'active'; summary: string; groups: Map<Group, string[]>; total: number; next?: string }
+type View = { slug: string; state: 'paused' | 'active' | 'finished'; summary: string; groups: Map<Group, string[]>; total: number; next?: string }
 
 const offRegister = (id: string): string => `- ${id} · ${/^O\d+$/.test(id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`
 
@@ -32,27 +32,33 @@ function view(root: string, slug: string): View {
       put('Fix the page', offRegister(line.id))
       continue
     }
-    const item = (...parts: string[]): string => [`- ${row.id} ${row.title}`, ...(line.lane ? [`lane ${line.lane}`] : []), ...parts.filter(Boolean)].join(' · ')
-    const after = needs(row)
     const dossier = owners.get(row.id)
+    const heading = dossier ? /^# (.+)$/m.exec(read(dossier.file))?.[1]?.trim() : undefined
+    const title = heading && heading !== dossier?.slug ? heading : row.title
+    const result = row.state === 'done' || row.state === 'drop' ? undefined : RESULT.exec(line.brief)?.[0]
+    const item = (...parts: string[]): string =>
+      [`- ${row.id} ${title}`, ...(line.lane ? [`lane ${line.lane}`] : []), ...parts.filter(Boolean), ...(result ? [result] : [])].join(' · ')
+    const after = needs(row)
     const open = (after ?? []).filter((id) => states.get(id) !== 'done')
     if (row.state === 'done') put('Done', item(row.tail))
     else if (row.state === 'drop') put('Dropped', item(row.tail))
     else if (row.state === 'later') put('Later', item(row.tail))
     else if (!after) put('Fix the page', item(`its tail is not after O<N>, O<M>: ${row.tail}`))
+    else if (isPaused(row)) put('Paused', item(row.tail))
     else if (dossier) put('In progress', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')))
     else if (open.length) put('Blocked', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`))
     else if (row.state === 'now') put('In progress', item())
-    else if (isPaused(row)) put('Paused', item(row.tail))
     else if (waitsOnOperator(row, states)) put('Waits on you', item())
     else {
-      put('Ready to start', item())
+      put('Ready to start', item(row.who === 'A' && line.lane !== CHECK_LANE ? `start: /dossier:plan, ds new <slug> --adopt ${row.id}` : ''))
       next ??= `${row.id} ${row.title}`
     }
   }
   const count = (name: Group): number => groups.get(name)?.length ?? 0
   const total = lines.length - count('Dropped')
-  const state = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Ready to start') === 0 ? 'paused' : 'active'
+  const ended = count('Done') + count('Dropped')
+  const idle = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Ready to start') === 0
+  const state = lines.length > 0 && ended === lines.length ? 'finished' : idle ? 'paused' : 'active'
   const summary = `${slug} · ${state} · done ${count('Done')}/${total} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
   return { slug, state, summary, groups, total, next }
 }
@@ -91,7 +97,15 @@ export function cmdProgramStatus(cwd: string, args: Args): string {
 }
 
 const ADD_USAGE =
-  'usage: ds program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] [--brief "<text>"], or ds program add <slug> --line O<N> [--lane L] [--brief "<text>"]'
+  'usage: ds program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] --brief "<goal>. done when <result>", or ds program add <slug> --line O<N> [--lane L] --brief "<goal>. done when <result>"'
+
+function requireResult(brief: string): void {
+  if (!RESULT.test(brief))
+    throw new Refusal(
+      '--brief says the goal and the result that marks it done: "<goal>. done when <result that can be measured>"; the how goes in the dossier',
+      2,
+    )
+}
 
 export function cmdProgramNew(cwd: string, args: Args): string {
   const [slug = '', ...words] = args._
@@ -117,6 +131,7 @@ export function cmdProgramAdd(cwd: string, args: Args): string {
   const bad = id === undefined ? !title : title || !/^O\d+$/.test(id) || args.flags.after !== undefined || args.flags.who !== undefined
   if (bad) throw new Refusal(ADD_USAGE, 2)
   const root = ledgerRoot(cwd)
+  const brief = flag(args, 'brief') ?? ''
   const path = programFile(root, slug)
   if (!SLUG.test(slug) || !existsSync(path)) throw new Refusal(`no program ${slug}; start one with ds program new <slug> "<title>"`)
   const register = readOr(registerFile(root), REGISTER_HEAD)
@@ -126,15 +141,21 @@ export function cmdProgramAdd(cwd: string, args: Args): string {
     const found = rows(register).rows.find((r) => r.id === id)
     if (!found) throw new Refusal(`no line ${id} in OPEN-WORK.md`)
     if (mapLines(text).some((line) => line.id === id)) throw new Refusal(`${id} is already on the map of ${slug}`)
+    if (found.who === 'A' && (found.state === 'done' || found.state === 'now') && flag(args, 'lane') !== CHECK_LANE && !hasDossier(root, id))
+      throw new Refusal(
+        `${id} is ${found.state} and has no dossier; a map line of an agent finishes through its dossier: start it with ds new <slug> --adopt ${id} first, or map a check with --lane ${CHECK_LANE}`,
+      )
+    requireResult(brief)
     row = found
   } else {
     const who = (flag(args, 'who') ?? 'A') as Who
     if (who !== 'A' && who !== 'H') throw new Refusal('who must be A or H', 2)
     const draft = checked({ id: 'O0', state: 'next', who, title, tail: afterTail(flag(args, 'after')) })
+    requireResult(brief)
     row = { ...draft, id: takeId(root) }
     write(registerFile(root), appendRow(register, formatRow(row)))
   }
-  write(path, addMapLine(text, { id: row.id, lane: flag(args, 'lane') ?? '', brief: flag(args, 'brief') ?? '' }))
+  write(path, addMapLine(text, { id: row.id, lane: flag(args, 'lane') ?? '', brief }))
   return formatRow(row)
 }
 
@@ -153,6 +174,10 @@ export function cmdProgramClose(cwd: string, args: Args): string {
     return row.state === 'done' || row.state === 'drop' ? [] : [formatRow(row)]
   })
   if (open.length) throw new Refusal(`open lines; finish or drop them first:\n${open.join('\n')}`)
+  const mapped = new Set(mapLines(text).map(({ id }) => id))
+  const live = liveDossiers(root).filter((d) => mapped.has(header(read(d.file)).row ?? ''))
+  if (live.length)
+    throw new Refusal(`live dossiers own map lines; close them first with ds close:\n${live.map((d) => `${header(read(d.file)).row} ${d.slug}`).join('\n')}`)
   const target = programArchive(root, slug)
   if (existsSync(target)) throw new Refusal(`${target} already exists`)
   const closed = `closed: ${now().slice(0, 10)} ${line}`

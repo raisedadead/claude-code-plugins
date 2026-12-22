@@ -14,9 +14,9 @@ export type Edge = { text: string; refs: string[] }
 export const SUBJECT = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: \S/
 export const SUBJECT_MAX = 50
 
-export function template(slug: string, branch: string, base: string, id: string): string {
+export function template(slug: string, branch: string, base: string, id: string, title = slug): string {
   return [
-    `# ${slug}`,
+    `# ${title}`,
     '',
     'state: plan',
     `branch: ${branch}`,

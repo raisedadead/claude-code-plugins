@@ -19,9 +19,9 @@ A program is the umbrella for a large change, like an epic: it outlines the doss
 ## Steps
 
 1. `ds program new <slug> "<title>"` prints the page path. Write the Goal.
-2. Put each line on the map, in build order:
-   - a new line: `ds program add <slug> "<title>" --after O1,O2 --lane <L> --brief "<what it delivers>"`, with `--who H` for an operator step;
-   - a line that is already in the register: `ds program add <slug> --line O<N> --lane <L>`.
+2. Put each line on the map, in build order. A map line is a dossier (an agent line that you start with `ds new <slug> --adopt O<N>`), an operator step (`--who H`), or a check (an agent line with `--lane check`, which you close by hand). An agent line that is not a check finishes only through its dossier: `ds set <id> done` and `ds done <id> --cite` exit 1 on it. The brief is the goal and the result that marks it done, not how to build it: `--brief "<goal>. done when <result that can be measured>"`. `ds program add` exits 2 without a `done when <result>` part. The how goes in the dossier.
+   - a new line: `ds program add <slug> "<title>" --after O1,O2 --lane <L> --brief "<goal>. done when <result>"`, with `--who H` for an operator step;
+   - a line that is already in the register: `ds program add <slug> --line O<N> --lane <L> --brief "<goal>. done when <result>"`; it exits 1 for an agent line that is `done` or `now` with no dossier, unless the lane is `check`.
    The `--after` lines make the layers: a line starts only when each line it names is done. Lines that touch the same paths get the same lane, so that no two sessions change the same files at the same time.
 3. Decisions that bind every dossier go under `## Decisions`, numbered, as in a plan. Ask them on Decide cards, at most 3 questions per card, and only for the layer that starts next. Wait for the answer before the next card. A decision for a later layer waits until that layer is next.
 4. One plan check of the page: in one message, spawn one `whetstone:plan-checker` agent with the page path and the goal. Rule on each finding in `rulings-<n>.md` beside the page, as `/dossier:plan` step 5 says.

@@ -19,13 +19,16 @@ test('program: new writes the page and its line, add writes a line and a map row
   assert.equal(file(made.out), PAGE)
   assert.equal(file(open), before)
 
-  const seed = ds(cwd, 'program', 'add', 'identity', 'Build the seed', '--after', 'O10,O11', '--lane', 'B', '--brief', 'seeds | ids')
+  const seed = ds(cwd, 'program', 'add', 'identity', 'Build the seed', '--after', 'O10,O11', '--lane', 'B', '--brief', 'seeds | ids. done when the ids resolve')
   assert.equal(seed.code, 0, seed.err)
   assert.equal(seed.out, '- O12 next A Build the seed · after O10, O11')
-  const go = ds(cwd, 'program', 'add', 'identity', 'Give', 'the', 'go', '--who', 'H')
+  const go = ds(cwd, 'program', 'add', 'identity', 'Give', 'the', 'go', '--who', 'H', '--brief', 'Go. done when the operator says go')
   assert.equal(go.out, '- O13 next H Give the go')
   assert.equal(file(open), before.replace('Build the feature', 'Build the feature\n- O12 next A Build the seed · after O10, O11\n- O13 next H Give the go'))
-  assert.equal(file(made.out), PAGE.replace('|---|---|---|', '|---|---|---|\n| O12 | B | seeds \\| ids |\n| O13 |  |  |'))
+  assert.equal(
+    file(made.out),
+    PAGE.replace('|---|---|---|', '|---|---|---|\n| O12 | B | seeds \\| ids. done when the ids resolve |\n| O13 |  | Go. done when the operator says go |'),
+  )
   assert.match(ds(cwd, 'next').err, /no live dossier/)
 })
 
@@ -34,10 +37,10 @@ test('program: add --line maps an existing line, and bad input is refused', () =
   const open = join(cwd, '.scratchpad/OPEN-WORK.md')
   file(open, register('- O10 done A Ship the base · a1b2c3\n- O11 next A Build the feature'))
   const page = ds(cwd, 'program', 'new', 'p', 'Identity on standards').out
-  const mapped = ds(cwd, 'program', 'add', 'p', '--line', 'O11', '--lane', 'A')
+  const mapped = ds(cwd, 'program', 'add', 'p', '--line', 'O11', '--lane', 'A', '--brief', 'Feature. done when it builds')
   assert.equal(mapped.code, 0, mapped.err)
   assert.equal(mapped.out, '- O11 next A Build the feature')
-  assert.equal(file(page), PAGE.replace('|---|---|---|', '|---|---|---|\n| O11 | A |  |'))
+  assert.equal(file(page), PAGE.replace('|---|---|---|', '|---|---|---|\n| O11 | A | Feature. done when it builds |'))
   const before = [file(open), file(page)]
 
   for (const [argv, code, why] of [
@@ -80,7 +83,7 @@ Waits on you (1)
 - O13 Give the go
 
 Ready to start (1)
-- O15 Build part two · lane B
+- O15 Build part two · lane B · start: /dossier:plan, ds new <slug> --adopt O15
 
 Blocked (1)
 - O16 Build part three · lane B · waits on O15 Build part two, O30 Outside work, O51 Second part, O77 (in no ledger file)
@@ -143,11 +146,10 @@ test('program: status groups the lines in plain words', () => {
   )
   assert.equal(existsSync(join(cwd, '.scratchpad/dossier/2026-11-14-feature/.sessions')), false)
 
-  ds(cwd, 'program', 'new', 'other', 'Other work')
-  ds(cwd, 'program', 'add', 'other', '--line', 'O10')
+  mapOf(ds(cwd, 'program', 'new', 'other', 'Other work').out, ['O10'])
   assert.equal(
     ds(cwd, 'program', 'status').out,
-    'identity · active · done 1/11 · yours 1 · ready 1 · blocked 1\nother · active · done 1/1 · yours 0 · ready 0 · blocked 0',
+    'identity · active · done 1/11 · yours 1 · ready 1 · blocked 1\nother · finished · done 1/1 · yours 0 · ready 0 · blocked 0',
   )
 })
 
@@ -179,7 +181,61 @@ test('program: status shows paused when only paused lines are open, and leaves d
   assert.match(ds(cwd, 'program', 'status', 'held').out, /^held · paused · done 1\/4 · /)
   assert.equal(status('ready').state, 'active')
   assert.equal(status('yours').state, 'active')
-  assert.deepEqual(status('plain'), { slug: 'plain', state: 'active', done: 1, total: 1, yours: 0, ready: 0, blocked: 0 })
+  assert.deepEqual(status('plain'), { slug: 'plain', state: 'finished', done: 1, total: 1, yours: 0, ready: 0, blocked: 0 })
+})
+
+test('program: every line done or dropped reads finished', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 done A Ship the base · a1b2c3\n- O11 drop A Old idea · replaced\n- O12 next A Open work'))
+  const status = (slug: string) => JSON.parse(ds(cwd, 'program', 'status', slug, '--json').out).programs[0]
+  mapOf(ds(cwd, 'program', 'new', 'ended', 'T').out, ['O10', 'O11'])
+  mapOf(ds(cwd, 'program', 'new', 'dropped', 'T').out, ['O11'])
+  mapOf(ds(cwd, 'program', 'new', 'open', 'T').out, ['O10', 'O12'])
+  ds(cwd, 'program', 'new', 'bare', 'T')
+  assert.equal(status('ended').state, 'finished')
+  assert.equal(status('dropped').state, 'finished', 'a program of dropped lines only')
+  assert.equal(status('open').state, 'active')
+  assert.equal(status('bare').state, 'active', 'a program with no map line is not finished')
+  assert.match(ds(cwd, 'program', 'status', 'ended').out, /^ended · finished · done 1\/1 · /)
+})
+
+test('program: a paused dossier line shows Paused', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 wait A dossier 2026-11-14-feature · paused: vacation\n- O11 next A dossier 2026-11-14-other'))
+  for (const [slug, row] of [
+    ['feature', 'O10'],
+    ['other', 'O11'],
+  ] as const)
+    file(
+      join(cwd, `.scratchpad/dossier/2026-11-14-${slug}/DOSSIER.md`),
+      `# ${slug}\n\nstate: build\nbranch: ${slug}\nbase: main\npr: \nchecked: -\nrow: ${row}\n\n## Rows\n`,
+    )
+  mapOf(ds(cwd, 'program', 'new', 'p', 'T').out, ['O10', 'O11'])
+  const text = ds(cwd, 'program', 'status', 'p').out
+  assert.match(text, /Paused \(1\)\n- O10 dossier 2026-11-14-feature · lane A · paused: vacation/)
+  assert.match(text, /In progress \(1\)\n- O11 dossier 2026-11-14-other/)
+  assert.doesNotMatch(text.split('Paused')[0] ?? '', /O10/)
+})
+
+test('program: close refuses while a live dossier owns a map line', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 done A dossier 2026-11-14-feature · by hand\n- O11 done A Ship the base · a1b2c3'))
+  file(
+    join(cwd, '.scratchpad/dossier/2026-11-14-feature/DOSSIER.md'),
+    '# feature\n\nstate: build\nbranch: feature\nbase: main\npr: \nchecked: -\nrow: O10\n\n## Rows\n',
+  )
+  const page = ds(cwd, 'program', 'new', 'p', 'T').out
+  mapOf(page, ['O10', 'O11'])
+  const before = [file(open), file(page)]
+  const refused = ds(cwd, 'program', 'close', 'p', 'Done')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /live dossiers own map lines.*\nO10 feature$/)
+  assert.deepEqual([file(open), file(page)], before)
+  mapOf(ds(cwd, 'program', 'new', 'q', 'T').out, ['O11'])
+  assert.equal(ds(cwd, 'program', 'close', 'q', 'Done').code, 0, 'a live dossier of another line does not block')
 })
 
 test('program: new --adopt takes a ready line and refuses the rest', () => {
@@ -237,6 +293,125 @@ test('program: new --adopt takes a ready line and refuses the rest', () => {
   assert.match(ds(cwd, 'new', 'again', '--adopt', 'O11').err, /2026-11-14-feature already names O11/)
   assert.equal(ds(cwd, 'new', 'gate', '--adopt', 'O18').code, 0)
   assert.match(file(open), /^- O18 next A dossier 2026-11-14-gate$/m)
+})
+
+test('adopt keeps the line title as the plan heading and program status shows it', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 next A Build the core'))
+  mapOf(ds(cwd, 'program', 'new', 'p', 'T').out, ['O10'])
+  const adopted = ds(cwd, 'new', 'core', '--adopt', 'O10')
+  assert.equal(adopted.code, 0, adopted.err)
+  assert.match(file(adopted.out), /^# Build the core\n/)
+  assert.match(file(open), /^- O10 next A dossier 2026-11-14-core$/m, 'the register line stays')
+  assert.match(ds(cwd, 'program', 'status', 'p').out, /In progress \(1\)\n- O10 Build the core · lane A · plan/)
+  assert.match(file(ds(cwd, 'new', 'plain').out), /^# plain\n/, 'a dossier with no adopted line keeps the slug')
+})
+
+test('adopt refuses a wait line that waits on something other than rows', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 done A Ship the base · a1b2c3\n- O11 wait A Vendor work · waits on a vendor quote\n- O12 wait A Gate · after O10'))
+  const before = file(open)
+  const refused = ds(cwd, 'new', 'vend', '--adopt', 'O11')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /O11 waits on something other than rows \(waits on a vendor quote\)/)
+  assert.equal(file(open), before)
+  assert.equal(ds(cwd, 'new', 'gate', '--adopt', 'O12').code, 0, 'an after list is still allowed')
+})
+
+test('program: an agent line closes only through its dossier, a check line closes by hand', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(
+    open,
+    register(
+      [
+        '- O10 next A Build the core',
+        '- O11 next A Run the audit',
+        '- O12 next H Give the go',
+        '- O13 done A Old work · a1b2c3',
+        '- O14 now A Running work',
+        '- O15 next A Not on a map',
+      ].join('\n'),
+    ),
+  )
+  const page = ds(cwd, 'program', 'new', 'p', 'T').out
+  file(page, file(page).replace('|---|---|---|', '|---|---|---|\n| O10 | core |  |\n| O11 | check |  |\n| O12 |  |  |\n| O13 |  |  |'))
+  const before = file(open)
+  for (const argv of [
+    ['set', 'O10', 'done', 'x'],
+    ['done', 'O10', '--cite', 'x'],
+  ]) {
+    const refused = ds(cwd, ...argv)
+    assert.equal(refused.code, 1, argv.join(' '))
+    assert.match(refused.err, /O10 is an agent line of a program map; start it with ds new <slug> --adopt O10, drop it, or take it off the map/)
+  }
+  assert.equal(file(open), before)
+  assert.equal(ds(cwd, 'set', 'O11', 'done', 'audited').code, 0, 'a check line closes by hand')
+  assert.equal(ds(cwd, 'done', 'O12', '--cite', 'said go').code, 0, 'an operator step closes by hand')
+  assert.equal(ds(cwd, 'set', 'O15', 'done', 'x').code, 0, 'a line on no map closes by hand')
+  assert.equal(ds(cwd, 'set', 'O10', 'drop', 'not needed').code, 0, 'a drop is allowed')
+  assert.equal(ds(cwd, 'set', 'O10', 'next').code, 0)
+  assert.equal(ds(cwd, 'new', 'core', '--adopt', 'O10').code, 0)
+  assert.match(ds(cwd, 'set', 'O10', 'done', 'x').err, /live dossier core/, 'with a dossier, the live-line refusal takes over')
+  assert.match(
+    ds(cwd, 'program', 'status', 'p').out,
+    /Done \(3\)\n- O11 Run the audit · lane check · audited\n- O12 Give the go · said go\n- O13 Old work · a1b2c3/,
+    'a done line with no dossier stays counted',
+  )
+
+  const add = (id: string, ...rest: string[]) => ds(cwd, 'program', 'add', 'p', '--line', id, '--brief', 'Goal. done when it holds', ...rest)
+  for (const [id, state] of [
+    ['O14', 'now'],
+    ['O15', 'done'],
+  ]) {
+    const refused = add(id ?? '')
+    assert.equal(refused.code, 1, id)
+    assert.match(refused.err, new RegExp(`${id} is ${state} and has no dossier.*ds new <slug> --adopt ${id}.*--lane check`))
+  }
+  assert.equal(add('O14', '--lane', 'check').code, 0, 'a check may be running or done')
+  assert.equal(add('O15', '--lane', 'check').code, 0)
+})
+
+test('program: a ready agent line names the command that starts its dossier', () => {
+  const cwd = repo()
+  file(join(cwd, '.scratchpad/OPEN-WORK.md'), register('- O10 next A Build the core\n- O11 next A Run the audit\n- O12 next A Build the ui · after O10'))
+  const page = ds(cwd, 'program', 'new', 'p', 'T').out
+  file(page, file(page).replace('|---|---|---|', '|---|---|---|\n| O10 | core | Core. done when it builds |\n| O11 | check |  |\n| O12 | ui |  |'))
+  const text = ds(cwd, 'program', 'status', 'p').out
+  assert.match(
+    text,
+    /Ready to start \(2\)\n- O10 Build the core · lane core · start: \/dossier:plan, ds new <slug> --adopt O10 · done when it builds\n- O11 Run the audit · lane check\n/,
+  )
+  assert.doesNotMatch(text.split('Blocked')[1] ?? '', /start:/, 'a blocked line has no start hint')
+  assert.equal(JSON.parse(ds(cwd, 'program', 'status', 'p', '--json').out).programs[0].next, 'O10 Build the core', 'next keeps its form')
+})
+
+test('program: add needs a brief with the result that marks it done', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 next A Build the feature'))
+  const page = ds(cwd, 'program', 'new', 'p', 'T').out
+  const before = [file(open), file(page)]
+  for (const argv of [
+    ['program', 'add', 'p', 'Build x'],
+    ['program', 'add', 'p', 'Build x', '--brief', 'Make x work'],
+    ['program', 'add', 'p', 'Build x', '--brief', 'Make x work. done when'],
+    ['program', 'add', 'p', 'Give go', '--who', 'H', '--brief', 'Go'],
+    ['program', 'add', 'p', '--line', 'O10', '--brief', 'the how: edit a.ts'],
+    ['program', 'add', 'p', '--line', 'O10'],
+  ]) {
+    const refused = ds(cwd, ...argv)
+    assert.equal(refused.code, 2, argv.join(' '))
+    assert.match(refused.err, /--brief says the goal and the result that marks it done/)
+  }
+  assert.deepEqual([file(open), file(page)], before, 'a refusal writes nothing')
+  assert.equal(ds(cwd, 'program', 'add', 'p', '--line', 'O10', '--brief', 'Feature works. Done when the suite passes').code, 0, 'any case')
+  assert.match(
+    ds(cwd, 'program', 'status', 'p').out,
+    /Ready to start \(1\)\n- O10 Build the feature · start: \/dossier:plan, ds new <slug> --adopt O10 · Done when the suite passes/,
+  )
 })
 
 const mapOf = (page: string, ids: string[]) =>

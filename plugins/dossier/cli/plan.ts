@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { defaultBase, globMatch } from '../engine/branch.ts'
 import { appendRow, type Check, checks, commits, header, lint, planHash, rows, section, setHeader, setRow, spanRows, template } from '../engine/plan.ts'
 import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
+import { CHECK_LANE, hasDossier, mapsNaming } from '../engine/program.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
   borrowedHere,
@@ -57,7 +58,7 @@ export function cmdNew(cwd: string, args: Args): string {
   const branch = flag(args, 'branch') ?? slug
   const adopted = args.flags.adopt === undefined ? undefined : adoptable(root, flag(args, 'adopt') ?? '')
   const id = adopted?.id ?? takeId(root)
-  write(join(dir, 'DOSSIER.md'), template(slug, branch, flag(args, 'base') ?? defaultBase(cwd), id))
+  write(join(dir, 'DOSSIER.md'), template(slug, branch, flag(args, 'base') ?? defaultBase(cwd), id, adopted?.title))
   const register = readOr(registerFile(root), REGISTER_HEAD)
   const line = formatRow({ id, state: 'next', who: 'A', title: `dossier ${name}`, tail: '' })
   write(registerFile(root), adopted ? setRow(register, adopted, line) : appendRow(register, line))
@@ -80,6 +81,10 @@ function adoptable(root: string, id: string): Row {
   if (line.who === 'H')
     throw new Refusal(
       `${id} is an operator line; only an A line can start a dossier; change its owner first if an agent should build it: ds set ${id} ${line.state} --who A`,
+    )
+  if (line.state === 'wait' && line.tail && !/^after O\d/.test(line.tail))
+    throw new Refusal(
+      `${id} waits on something other than rows (${line.tail}); starting a dossier would lose that reason: settle it with ds set ${id} next first`,
     )
   const states = rowStates(root)
   const after = needs(line)
@@ -170,8 +175,10 @@ export function refuseLiveLine(root: string, id: string): void {
 }
 
 export function closeByHand(root: string, id: string): void {
-  const { file } = findRow(root, id)
+  const { file, row } = findRow(root, id)
   refuseLiveLine(root, id)
+  if (file === registerFile(root) && row.who === 'A' && mapsNaming(root, id).some((line) => line.lane !== CHECK_LANE) && !hasDossier(root, id))
+    throw new Refusal(`${id} is an agent line of a program map; start it with ds new <slug> --adopt ${id}, drop it, or take it off the map`)
   if (file === registerFile(root) || !commits(read(file)).some((c) => c.rows.includes(id))) return
   throw new Refusal(`${id} is in a planned commit; close it with ds verify ${id}, then ds done ${id}`)
 }

@@ -66,12 +66,12 @@ export const COMMANDS: Record<string, Command> = {
   'program add': {
     run: cmdProgramAdd,
     usage:
-      'program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] [--brief "<text>"]  a register line and its map row; --line O<N> maps an existing line',
+      'program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] --brief "<goal>. done when <result>"  a register line and its map row; --line O<N> maps an existing line; an agent line finishes only through its dossier, except a check (--lane check)',
   },
   'program status': {
     run: cmdProgramStatus,
     usage:
-      'program status [<slug>] [--json]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state, done, total, yours, ready, blocked, next? }] }; writes nothing',
+      'program status [<slug>] [--json]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }; writes nothing',
   },
   'program close': {
     run: cmdProgramClose,
