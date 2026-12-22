@@ -188,6 +188,7 @@ test('record: the verdict comes from the finding severities, and a written verdi
   assert.equal(review('src/a.ts:1: blocker: it breaks. Fix.\nVERDICT: CHANGES\n').code, 1)
   assert.equal(review('src/a.ts:3: minor: the major: path is slow. Fix.\nVERDICT: PASS\n').code, 0, 'the first label counts')
   assert.equal(review('src/a.ts:3: note: an old gap.\nREVIEW: 1 findings (1 note)\nVERDICT: PASS\n').code, 0, 'an old count line is ignored')
+  assert.equal(review('src/a.ts:3: note: an old gap.\nVERDICT: CHANGES\n').code, 2, 'a note from an older reviewer still parses')
   assert.equal(review('VERDICT: PASS\n').code, 0, 'a clean review')
   assert.match(review('src/a.ts:1: major: it breaks. Fix.\n').err, /no line VERDICT/)
 })

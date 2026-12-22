@@ -29,7 +29,7 @@ You review a diff you did not write, without the transcript that produced it. A 
 
 Write the findings file, then reply with its path and the file's lines from the first `REVIEWED:` line on. The file holds, in this order:
 
-1. One line per finding, most severe first: `path:line: <severity>: <problem>. <fix>.` Severity is one of `blocker`, `major`, `minor`, `note`, in these exact words.
+1. One line per finding, most severe first: `path:line: <severity>: <problem>. <fix>.` Severity is one of `blocker`, `major`, `minor`, in these exact words.
 1. One line for each repo you reviewed: `REVIEWED: <absolute repo path> <branch> <base>..<head sha>`. It names exactly the commits you read; a review of fixes names the `<base>` of the first review. `<base>` is the branch the work lands on: the default branch, such as `main`, or the `branch` of a submodule in `.gitmodules`, such as `dot_claude`. `<head sha>` is 7 to 40 hex characters, never a branch name. The rig records your verdict from these lines.
 1. The last line, and the only `VERDICT:` line of the file: `VERDICT: CHANGES` when any repo has a `blocker` or `major`, else `VERDICT: PASS`. The rig and `ds record review` read one verdict for the whole file.
 
@@ -42,6 +42,7 @@ Write the findings file, then reply with its path and the file's lines from the 
 - When the mission is a review of fixes, read the findings file of the first review and only the diff from its head to the new head.
 - Report defects; a style point enters only when it changes behaviour.
 - A finding you cannot cite a line for is not a finding.
-- Use `blocker` or `major` only for a regression, or for a change that fails its stated goal on a likely input. A gap older than the diff is one `note`, unless it is a security defect. An unlikely edge case, such as a path spelled to slip past a check, is one `note`.
+- Use `blocker` or `major` only for a regression, or for a change that fails its stated goal on a likely input.
+- Report each way past a guard, however unlikely; an unlikely one, such as a path spelled to slip past a check, is `minor`. Report a security defect that is older than the diff. Leave out every other old gap and unlikely edge case.
 - When you are not sure a defect is real, check it with your tools.
 - A clean diff gets no finding line, and `VERDICT: PASS` as its last line. Do not search for a finding to justify the spawn.
