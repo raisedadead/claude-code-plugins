@@ -23,7 +23,6 @@ test('only the source role may grant a tool; aliases and path traversal are not 
     'security-reviewer': local,
     'plan-checker': web,
     gatherer: search,
-    'whetstone-scout': search,
     'whetstone-grounder': search,
     'whetstone-doubter': sources,
   })) {
@@ -64,8 +63,8 @@ test('the write target cannot be a hard link, a redirected folder, a normalized 
   }
   assert.throws(() => checkCall(review, 'write', { path: secret }, notes))
   assert.throws(() => checkCall(review, 'write', { path: notes }))
-  const scout = getRole('whetstone:whetstone-scout')
-  assert.throws(() => checkCall(scout, 'write', { path: notes }))
+  const gatherer = getRole('whetstone:gatherer')
+  assert.throws(() => checkCall(gatherer, 'write', { path: notes }))
 })
 
 test('review probes allow git identity and exact ranges but not shell chaining or web and transcript access', () => {
@@ -80,23 +79,23 @@ test('review probes allow git identity and exact ranges but not shell chaining o
     assert.throws(() => checkCall(review, 'bash', { command, pty: true }))
   }
   for (const path of ['history://parent', 'https://example.com', 'agent://other', 'session://parent']) assert.throws(() => checkCall(review, 'read', { path }))
-  const scout = getRole('whetstone:whetstone-scout')
-  checkCall(scout, 'read', { path: 'https://example.com' })
-  assert.throws(() => checkCall(scout, 'read', { path: 'session://parent' }))
+  const gatherer = getRole('whetstone:gatherer')
+  checkCall(gatherer, 'read', { path: 'https://example.com' })
+  assert.throws(() => checkCall(gatherer, 'read', { path: 'session://parent' }))
   for (const path of ['www.example.com/?q=x', 'WWW.example.com', 'https:/example.com', 'http:/example.com', 'HTTPS://example.com']) {
-    checkCall(scout, 'read', { path })
-    assert.throws(() => checkCall(scout, 'grep', { path }))
+    checkCall(gatherer, 'read', { path })
+    assert.throws(() => checkCall(gatherer, 'grep', { path }))
     for (const spelling of [path, ` ${path}`, `"${path}"`, `src;${path}`, `src,${path}`, `src "${path}"`]) {
       for (const tool of ['read', 'grep', 'find']) assert.throws(() => checkCall(review, tool, { path: spelling }), `${tool} ${spelling}`)
     }
   }
   for (const path of ['history:/parent', 'src;history:/parent']) {
-    for (const role of [review, scout]) assert.throws(() => checkCall(role, 'read', { path }))
+    for (const role of [review, gatherer]) assert.throws(() => checkCall(role, 'read', { path }))
   }
   for (const next of ['history://parent', 'history:/parent', ' "history://parent"', '@agent://other', 'https://b.example', 'www.b.example']) {
-    assert.throws(() => checkCall(scout, 'read', { path: `https://example.com/;${next}` }), next)
+    assert.throws(() => checkCall(gatherer, 'read', { path: `https://example.com/;${next}` }), next)
   }
-  checkCall(scout, 'read', { path: 'https://example.com/x;v=1' })
+  checkCall(gatherer, 'read', { path: 'https://example.com/x;v=1' })
   for (const path of ['src/www.ts', 'docs/www.example.md', 'src/a.ts:1-20', 'src/a.ts;src/b.ts:3']) checkCall(review, 'read', { path })
 })
 

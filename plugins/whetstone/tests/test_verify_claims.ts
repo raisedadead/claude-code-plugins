@@ -10,7 +10,7 @@ const workflow = new AsyncFunction('args', 'agent', 'parallel', 'log', 'phase', 
 verifyClaimsContract(async (args, ground, scout) => {
   const unexpected: (string | undefined)[] = []
   function agent(prompt: string, { agentType }: { agentType?: string }): Promise<unknown> {
-    if (agentType === 'whetstone:whetstone-scout' && scout) return scout()
+    if (agentType === 'whetstone:gatherer' && scout) return scout()
     if (agentType === 'whetstone:whetstone-grounder') {
       return ground([...prompt.matchAll(/^(\d+)\. CLAIM:/gm)].map((match) => Number(match[1])))
     }

@@ -6,7 +6,7 @@ import { verifyClaimsContract } from './verify-claims.contract.ts'
 
 const verify = run.bind(null, await nativeWorkflow())
 
-const scoutRole = 'whetstone:whetstone-scout'
+const gathererRole = 'whetstone:gatherer'
 const grounderRole = 'whetstone:whetstone-grounder'
 const claim = { claim: 'The default changed', source: 'defaults.ts:10', date: '', primary: true }
 const verdict = { id: 1, verdict: 'CONFIRMED', quote: 'new default', why: 'explicitly set' }
@@ -16,7 +16,7 @@ verifyClaimsContract(async (args, ground, scout) => {
   const result = await verify(
     args,
     async (role, mission) => {
-      if (role === scoutRole && scout) return JSON.stringify(await scout())
+      if (role === gathererRole && scout) return JSON.stringify(await scout())
       if (role === grounderRole) return JSON.stringify(await ground([...mission.matchAll(/^(\d+)\. CLAIM:/gm)].map((match) => Number(match[1]))))
       unexpected.push(role)
       return 'null'
@@ -35,7 +35,7 @@ test('a missing scout and malformed rows do not discard another scout’s eviden
     async (role, mission) => {
       missions.push(mission)
       if (missions.length === 1) return ''
-      if (role === scoutRole) {
+      if (role === gathererRole) {
         const claims = [null, { ...claim, primary: 'yes' }, { claim: 'missing date', source: 'a', primary: true }, claim]
         return JSON.stringify({ claims, gaps: ['old version', 1] })
       }
@@ -48,7 +48,7 @@ test('a missing scout and malformed rows do not discard another scout’s eviden
     [[claim.claim, claim.source, 'CONFIRMED']],
   )
   assert.deepEqual(result.gaps, ['old version', 'history'])
-  assert.ok(logs.some((line) => line.includes('1 of 2 scouts returned nothing')))
+  assert.ok(logs.some((line) => line.includes('1 of 2 gatherers returned nothing')))
   assert.ok(missions[2].includes(`1. CLAIM: ${claim.claim}\n   SOURCE: ${claim.source} (primary)`))
   for (const [i, mission] of missions.entries()) {
     assert.ok(mission.includes('QUESTION: Which default changed?'))

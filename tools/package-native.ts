@@ -16,11 +16,11 @@ const output = resolve(directory)
 const root = '../../runtime'
 
 function delegation(body: string): string {
-  if (!/whetstone:(?:reviewer|gatherer|plan-checker|security-reviewer|whetstone-)|`whetstone-(?:grounder|scout|doubter)`/.test(body)) return ''
+  if (!/whetstone:(?:reviewer|gatherer|plan-checker|security-reviewer|whetstone-)|`whetstone-(?:grounder|doubter)`/.test(body)) return ''
   const dispatch =
     host === 'pi'
       ? 'Use whetstone_role with role (full whetstone:<name>), mission and optional evidence (absolute notes path; required for checks and reviews). For a correction, repeat role and evidence with the returned resume handle and the correction as mission.'
-      : 'Use task with the packaged agent: whetstone:reviewer becomes whetstone-reviewer, whetstone:whetstone-scout becomes whetstone-scout, and likewise for the other roles. Put `Whetstone evidence: <absolute path>` on its own line in the mission for a notes file (required for checks and reviews). For a correction write to the original agent:// handle.'
+      : 'Use task with the packaged agent: whetstone:reviewer becomes whetstone-reviewer, whetstone:whetstone-grounder becomes whetstone-grounder, and likewise for the other roles. Put `Whetstone evidence: <absolute path>` on its own line in the mission for a notes file (required for checks and reviews). For a correction write to the original agent:// handle.'
   const research =
     host === 'pi'
       ? 'Call whetstone_verify_claims with the workflow arguments.'

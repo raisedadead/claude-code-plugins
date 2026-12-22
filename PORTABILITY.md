@@ -142,7 +142,7 @@ The [native adapter](./plugins/dossier/native/triage.ts) attaches a nonempty rem
 
 ## Who runs a specialist?
 
-Whetstone owns the [seven role definitions](./plugins/whetstone/agents). Dossier names them; it never bundles a replacement. Send the pack or question, not the conversation that produced it. Keep the returned handle for one correction if `ds record` reports a verdict mismatch.
+Whetstone owns the [six role definitions](./plugins/whetstone/agents). Dossier names them; it never bundles a replacement. Send the pack or question, not the conversation that produced it. Keep the returned handle for one correction if `ds record` reports a verdict mismatch.
 
 ```mermaid
 flowchart TB
@@ -176,8 +176,8 @@ The [Claude workflow](./plugins/whetstone/workflows/verify-claims.js) supplies t
 ```mermaid
 flowchart TB
     accTitle: Claim verification and missing evidence
-    accDescr: A question starts independent scouts. Supplied claims skip gathering. Each batch gets a fresh grounder. Missing or unquoted rulings stay unruled, and only confirmed rows support the report.
-    Q[Question] --> S[Scouts gather sources]
+    accDescr: A question starts independent gatherers. Supplied claims skip gathering. Each batch gets a fresh grounder. Missing or unquoted rulings stay unruled, and only confirmed rows support the report.
+    Q[Question] --> S[Gatherers find sources]
     S --> D[Keep first source per claim]
     D -->|No claims| E[Return error and gaps]
     D --> B[Batch claims]
@@ -189,7 +189,7 @@ flowchart TB
     U --> R
 ```
 
-- **omp:** in JS `eval`, import the named `verifyClaims` export from the package’s `runtime/native/omp-run.ts`. Call `print(await verifyClaims(agent, args))`. The [runner](./plugins/whetstone/native/omp-run.ts) uses the kernel’s own `agent()` and waits for each child.
+- **omp:** in JS `eval`, import the named `verifyClaims` export from the package’s `runtime/native/omp-run.ts`. Call `print(await verifyClaims(agent, args))`. The [runner](./plugins/whetstone/native/omp-run.ts) uses the kernel’s own `agent()` and waits for each child. The gatherer runs on `@smol` here, not on Sonnet as in Claude Code: omp’s `agent()` takes only an exact `provider/model-id`, so the runner does not pass the workflow’s `model`.
 - **Pi:** call `whetstone_verify_claims` with the same arguments. Without an active `web_fetch` tool, the adapter marks sources containing `http://` or `https://` as `UNRULED` and keeps local rulings in the batch. Use explicit URLs: a bare domain or publication title does not identify how the source was accessed.
 - **Example arguments:** `{"question":"Which default changed?","claims":[{"claim":"Retries default to two","source":"config.ts:18"}],"batch":5}`. Omit `claims` to gather first.
 

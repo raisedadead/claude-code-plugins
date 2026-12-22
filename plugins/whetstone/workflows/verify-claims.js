@@ -1,10 +1,10 @@
 export const meta = {
   name: 'verify-claims',
-  description: 'Gather sourced claims for a question with scouts, then verify each claim against its own source in batches',
+  description: 'Gather sourced claims for a question with gatherers, then verify each claim against its own source in batches',
   whenToUse:
-    'When an answer must rest on verified claims: research questions, version-sensitive facts, disputed assertions. Pass args.question, or args.claims[] ({claim, source, date?, primary?}) to skip gathering; args.scouts (default 2); args.batch (claims per grounder, default 5).',
+    'When an answer must rest on verified claims: research questions, version-sensitive facts, disputed assertions. Pass args.question, or args.claims[] ({claim, source, date?, primary?}) to skip gathering; args.scouts (how many gatherers, default 2); args.batch (claims per grounder, default 5).',
   phases: [
-    { title: 'Gather', detail: 'scouts build a claim table' },
+    { title: 'Gather', detail: 'gatherers build a claim table' },
     { title: 'Verify', detail: 'one adversarial grounder per batch of claims' },
   ],
 }
@@ -82,10 +82,11 @@ if (!claims.length) {
       { length: scouts },
       (_, i) => () =>
         agent(`QUESTION: ${question}\nSearch angle: ${angles[i % angles.length]}. Return every claim relevant to the question.`, {
-          label: `scout:${i + 1}`,
+          label: `gather:${i + 1}`,
           phase: 'Gather',
           schema: CLAIMS,
-          agentType: 'whetstone:whetstone-scout',
+          agentType: 'whetstone:gatherer',
+          model: 'sonnet',
         }),
     ),
   )
@@ -100,12 +101,12 @@ if (!claims.length) {
     gaps.push(...(found.gaps || []))
   }
   const missing = scouts - gathered.filter(Boolean).length
-  if (missing) log(`${missing} of ${scouts} scouts returned nothing`)
+  if (missing) log(`${missing} of ${scouts} gatherers returned nothing`)
 }
 
 if (!claims.length) {
   log('no claims to verify')
-  return { error: 'the scouts returned no claims', question, claims: [], gaps, tally: {} }
+  return { error: 'the gatherers returned no claims', question, claims: [], gaps, tally: {} }
 }
 
 const batches = []
