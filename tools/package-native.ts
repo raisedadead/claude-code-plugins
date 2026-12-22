@@ -37,7 +37,7 @@ function nativeSkill(text: string, name: string): string {
     .trimStart()
     .replaceAll('`$ARGUMENTS`', 'the user’s arguments after the skill invocation')
     .replaceAll(/"\$\{CLAUDE_PLUGIN_ROOT\}"\/bin\/([\w-]+)/g, `'${root}/bin/$1'`)
-    .replaceAll(/^([ \t]*(?:FLAKE_TEST_NAME=\S+ )?)(run-slice|flake-runner) /gm, `$1'${root}/bin/$2' `)
+    .replaceAll(/^([ \t]*(?:FLAKE_TEST_NAME=\S+ )?)flake-runner /gm, `$1'${root}/bin/flake-runner' `)
     .replaceAll('`claim-check --stdin', `\`'${root}/bin/claim-check' --stdin`)
     .replaceAll('${CLAUDE_PLUGIN_ROOT}', root)
     .replaceAll('CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}" ', 'CLAUDE_PLUGIN_DATA= ')

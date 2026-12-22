@@ -23,9 +23,9 @@
     {
       "name": "whetstone",
       "source": "./plugins/whetstone",
-      "description": "Engineering-craft skills: red-green TDD, a flaky-test rate, diagnosis, doubt review, grilling, a merge check, grounded research reports, HTML reports, skill linting, a staged-diff column budget and an anti-slop lint of changed TS/JS lines. TDD, the merge check, skill lint, column budget, HTML report and the anti-slop lint end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment.",
+      "description": "Engineering-craft skills: a flaky-test rate, diagnosis, doubt review, grilling, grounded research reports, HTML reports, skill linting, a staged-diff column budget and an anti-slop lint of changed TS/JS lines. Skill lint, column budget, HTML report and the anti-slop lint end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment.",
       "category": "workflow",
-      "keywords": ["tdd", "testing", "code-review", "git", "skills"],
+      "keywords": ["testing", "code-review", "git", "skills"],
       "license": "ISC",
       "homepage": "https://github.com/raisedadead/claude-code-plugins",
       "repository": "https://github.com/raisedadead/claude-code-plugins"

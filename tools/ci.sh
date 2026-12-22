@@ -235,13 +235,12 @@ fi
 if [[ $job == whetstone || $job == all ]]; then
 	step whetstone-tests bun_suite whetstone
 	each \
-		plugins/whetstone/tests/test_run_slice.sh \
 		plugins/whetstone/tests/test_claim_check_cli.sh \
 		plugins/whetstone/tests/test_bin_wrappers.sh
 	step whetstone-skills plugins/whetstone/bin/lint-skill plugins/whetstone/skills
 	step whetstone-mod "${claude[@]}" plugin test plugins/whetstone
 	step claim-check claim_check
-	step whetstone-shellcheck shellcheck_at_pin plugins/whetstone/skills/*/scripts/*.sh plugins/whetstone/tests/*.sh plugins/whetstone/bin/*
+	step whetstone-shellcheck shellcheck_at_pin plugins/whetstone/tests/*.sh plugins/whetstone/bin/*
 fi
 
 [[ -z ${CI_LIST:-} ]] || exit 0

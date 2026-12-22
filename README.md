@@ -7,7 +7,7 @@ An agent will happily report success it cannot demonstrate. These two plugins ma
 | Plugin        | What it does                                                                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **dossier**   | One plan file per piece of work, and a `ds` command for every step that gives the same result each time: the lint, the baseline, the checks, the commits, the hand-off. A model does the judgement. |
-| **whetstone** | Per-task craft — red-green TDD, a flaky-test rate, diagnosis, doubt review, grilling, research and HTML reports, skill lint, column budget. TDD, skill lint, column budget and HTML report end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment. |
+| **whetstone** | Per-task craft — a flaky-test rate, diagnosis, doubt review, grilling, research and HTML reports, skill lint, column budget. Skill lint, column budget and HTML report end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment. |
 
 whetstone works alone, in any repo. dossier is built for the author's own rig: it names whetstone's agents and the rig's tools, and does not fall back when one is missing ([ADAPTERS.md](./plugins/dossier/ADAPTERS.md)).
 
@@ -41,7 +41,6 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 | `/dossier:close`    | Closes the dossier, moves the rows that wait to the register, and archives the folder.                                               |
 | `/dossier:program`  | Plans a program, a dossier of dossiers: one page maps the dossiers and operator steps in layers. `ds program status` tells where each line stands, and `ds program close` archives the page once every line is done or dropped. |
 | `/dossier:backprop` | Turns a bug into a row and a check that fails until the bug is fixed.                                                                 |
-| `/dossier:verify`   | Checks a freshness claim — a version, an EOL date, a SHA — against its primary source. Runs anywhere, with or without a dossier.     |
 
 `ds help` lists the commands under the skills. [FORMAT.md](./plugins/dossier/FORMAT.md) has the file shapes. At session start, `ds triage --start` shows the deferred rows that are due, the rows out of shape and the dossiers whose plan changed after its check.
 
@@ -51,7 +50,6 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 
 | Command                       | Done when                                     |
 | ----------------------------- | --------------------------------------------- |
-| `/whetstone:tdd-cycle`        | red must fail, green and full suite must pass |
 | `/whetstone:doubt-pass`       | 3-cycle cap; every finding classified (model-judgment) |
 | `/whetstone:skill-smith`      | frontmatter, line budget, reference depth     |
 | `/whetstone:tiger-style`      | column budget computed from the staged diff   |
@@ -61,7 +59,7 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 
 The other whetstone skills are methods with no computed gate: `grill`, `diagnose`, `prototype`, `domain-modeling` and `codebase-design`. They are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) under its MIT licence; [THIRD_PARTY_NOTICES.md](./plugins/whetstone/THIRD_PARTY_NOTICES.md) lists each file. whetstone also ships the `verify-claims` workflow and the `gatherer`, `plan-checker`, `reviewer`, `security-reviewer`, `whetstone-grounder` and `whetstone-doubter` agents. The operator's rig holds each of them to a read-only shell and scratch-only writes. The verdicts are model-judgment.
 
-whetstone also ships its scripts as commands on the Bash tool's `PATH` while it is enabled: `run-slice`, `lint-skill`, `flake-runner <N> <results.json> <cmd...>` (reruns a test and prints its flakiness rate), `tiger-check <repo>` (column budget of the lines a commit adds), `claim-check <path>...` (prose asserting enforcement that names nothing checkable), `html-report <report.md> <report.html>` and `anti-slop --base <ref>` (anti-slop's oxlint rules on the TS/JS lines a change adds).
+whetstone also ships its scripts as commands on the Bash tool's `PATH` while it is enabled: `lint-skill`, `flake-runner <N> <results.json> <cmd...>` (reruns a test and prints its flakiness rate), `tiger-check <repo>` (column budget of the lines a commit adds), `claim-check <path>...` (prose asserting enforcement that names nothing checkable), `html-report <report.md> <report.html>` and `anti-slop --base <ref>` (anti-slop's oxlint rules on the TS/JS lines a change adds).
 
 ## Quickstart
 

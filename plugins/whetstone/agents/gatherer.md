@@ -18,6 +18,7 @@ The mission asks one question, and may name a notes file. If it asks more than o
 
 - Answer with the exact lines you found, each with its `path:line` or URL. Copy; do not paraphrase.
 - For a web question, fetch the page before you cite it: a search excerpt is a pointer, not a source. Prefer docs, specs, changelogs and source code. Give the date of each source. Look for a second source of another origin, and mark a claim with only one as `unconfirmed (1 source)` in its text. When two sources disagree, give both.
+- Read a JSON endpoint as raw bytes, with `curl -s` or `gh api`: `WebFetch` summarizes it.
 - You stop after 25 turns. When the mission gives an output schema, fill it before then with what you have, and name the rest as gaps.
 - Do not run a command that writes, installs or changes state. Some hosts refuse one, and others do not stop it. When a host refuses a command, name it as a gap.
 - Search with `rtk bypass rg -n`, `git grep -n` or `Grep`. A plain `rg` or `grep` is cut short by RTK and can drop matches.

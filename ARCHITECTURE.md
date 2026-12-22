@@ -18,7 +18,7 @@ Built by one operator for their own projects. The operator's conventions are the
 
 ## The pair
 
-`dossier` runs a piece of work from one plan file. `whetstone` is the craft — grill and doubt before code, red/green and diagnose during, lint after authoring — plus the research and HTML reports that carry evidence to a human reader (D49, D50).
+`dossier` runs a piece of work from one plan file. `whetstone` is the craft — grill and doubt before code, diagnose during, lint after authoring — plus the research and HTML reports that carry evidence to a human reader (D49, D50).
 
 They are designed to be installed together and used together, and neither manifest declares the other as a dependency. `whetstone` works alone, and that is a hard invariant, not a nicety: it stays independently publishable. `dossier` names whetstone's agents for the plan check, the review and the lookups, and has no other route to them (D26).
 
@@ -100,7 +100,6 @@ Every gate ends in one of these signals. The enforcement column is the honesty t
 | `ds lint`, `ds check`, `ds verify`, `ds shape` | `LINT: OK`, `CHECK: OK`, `BASELINE: OK`, `VERIFY <id>: PASS`, `SHAPE: OK`; exit 1 otherwise | code — `cli/ds` |
 | subtraction pass    | `SUBTRACT: NOTHING TO CUT` or `SUBTRACT: <n> CUTS`                                            | model-judgment, parsed; it runs on the doubter's own `opus` |
 | `skill-smith` lint  | `FAIL` / `WARN` lines; exit 1 if any `FAIL`                                                   | code — `lint-skill`                                                          |
-| `tdd-cycle` slice   | red, green and full-suite exit codes                                                          | code — `run_slice.sh`                                                        |
 | flake route         | per-test rate; anything between 0 and 1 is flaky                                              | code — `flake-runner`                                                        |
 | `tiger-style` check | `TIGER: CLEAN <n> file(s)[, <m> skipped]`, `BLOCK <n>` or `NAG <n>`; exit 0/1/2               | code — `tiger-check`                                                         |
 | `html-report`       | exit 0 written, 1 a diagram did not parse, 64 usage, 69 no browser or install failed          | code — `bin/html-report`                                                     |
@@ -109,11 +108,11 @@ Every gate ends in one of these signals. The enforcement column is the honesty t
 
 ## Tenets
 
-1. **Deterministic over discretionary.** Where a number exists, use the number. A flake is a computed rate, a finished slice is an exit code.
+1. **Deterministic over discretionary.** Where a number exists, use the number. A flake is a computed rate, a verified row is an exit code.
 1. **Honest enforcement labels.** Every rule is tagged `code` or `model-judgment`. Parsed is not computed. The verdict grammar above is the ledger of these labels.
 1. **First principles, subtract first.** Before a change adds anything, ask what it is for, what breaks without it, and what can go. Take the first rung that holds: delete > simplify > optimise > automate. "It may be done" is an allowed answer: when no rung is owed, stop. New code runs a finer ladder, from ponytail.dev — skip it, reuse an existing pattern, stdlib, the native platform, an installed dependency, a one-liner, then minimal new code with one test when it has logic. The verb budget is the first instance: the default answer to a new operator verb is no. Research once proposed growing nine verbs to fourteen; the result was four. Enforcement: model-judgment, parsed — the whetstone `doubt-pass` subtraction pass returns a `SUBTRACT:` line in `/dossier:plan` on a plan of 3 or more commits, and the lead takes each cut that leaves the Goal and Scope whole and logs it. The operator rules only on a cut that removes something they asked for.
 1. **Wire, don't merge.** Composition routes, never fusion. whetstone runs with no sibling; dossier names the whetstone agent at each step that needs one.
-1. **Assert the negative space.** Prove a gate fails when it should, not only that it passes when it should. `run_slice.sh` fails a slice whose test passes on the first run — a test that was never red proves nothing.
+1. **Assert the negative space.** Prove a gate fails when it should, not only that it passes when it should. A test that was never red proves nothing. Enforcement: model-judgment; no code checks that a test failed first (D89).
 1. **Bound every loop.** A plan that needs a plan check gets one. Doubt-pass caps at three cycles. `ds:build --auto` builds rows until `ds next` exits 3 (no agent row is ready: the rows left wait on the operator or on other rows) or 4 (no row is left); without `--auto` it builds one row. A dossier turn then starts the next step only on `turn: go` from `ds turn` (no ready row waits on the operator, though the build step of a `--auto` turn starts beside one, and the dossier is not held), and only while no `ds` exit 3 stands, the last `ds` command did not fail and no Decide card is open (`plugins/dossier/TURN.md`). `ds ci` runs again once for a run that has not ended, then the turn ends. A row that fails `ds verify` twice in the same way gets a new diagnosis, and becomes `wait` when that fails too. Any new loop states its bound.
 1. **Zero technical debt.** A caught bug becomes an enforced invariant, not a comment promising a fix — `ds:backprop` is the mechanism. Denying debt markers at write time is a coding standard, so it lives in the operator's harness rather than here; a plugin should not ship one person's style opinion to everyone who installs it.
 1. **A built-in is the first rung.** Claude Code ships `/review`, `/security-review` and `/simplify`. Use or gate a built-in first. The suite rebuilds one only when a probe or the operator shows that it falls short, and a §D row records the reason (D72). Enforcement: model-judgment; no check compares a new file with the built-ins.

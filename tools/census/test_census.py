@@ -645,20 +645,20 @@ def test_a_script_counts_as_use_only_where_it_runs_as_a_command() -> None:
     runs = {
         "git add a.py && tiger-check": {"whetstone:tiger-style"},
         '"$D"/bin/lint-skill skills/x': {"whetstone:skill-smith"},
-        "bash plugins/x/scripts/run_slice.sh red t": {"whetstone:tdd-cycle"},
+        "bash plugins/x/scripts/html_report.sh a.md": {"whetstone:html-report"},
         "verify-clean . 3 printf 5": set(),
-        "X=1 run_slice.sh red pytest; flake-runner 5 t": {"whetstone:tdd-cycle"},
+        "X=1 lint_skill.sh skills/x; flake-runner 5 t": {"whetstone:skill-smith"},
         "if true; then html-report a.md; fi": {"whetstone:html-report"},
         'bun "$p/skills/skill-smith/scripts/lint-skill-cli.ts" a': {
             "whetstone:skill-smith"
         },
         "rtk proxy bun $d/scripts/tiger-check-cli.ts": {"whetstone:tiger-style"},
         "if tiger-check; then echo ok; fi": {"whetstone:tiger-style"},
-        "while ! run-slice red t; do sleep 1; done": {"whetstone:tdd-cycle"},
+        "while ! lint-skill skills/x; do sleep 1; done": {"whetstone:skill-smith"},
         "cat <<< hi; tiger-check": {"whetstone:tiger-style"},
     }
     mentions = [
-        "which run-slice tiger-check lint-skill",
+        "which html-report tiger-check lint-skill",
         "grep tiger-check file",
         'grep -E "lint-skill|tiger-check" notes.md',
         "grep -n \\\ntiger-check file",
@@ -787,38 +787,6 @@ def test_opportunities_come_from_tight_detectors_and_fold_by_session() -> None:
             "used script": 0,
             "not used": 2,
         },
-    }
-
-
-def test_a_verify_hook_firing_is_the_verify_opportunity() -> None:
-    warning = "⚠ verify[lang_eol_prose] nginx 1.25.1 → current: nginx 1.31."
-    attachment = {
-        "type": "hook_additional_context",
-        "hookEvent": "PreToolUse",
-        "content": [
-            f"{warning}\nsilence a rule for this write: `# verify-skip: <ruleName>`"
-        ],
-    }
-    fired = {"type": "attachment", "sessionId": "s1", "attachment": attachment}
-    quoted = _output("g1", warning, sessionId="s2")
-    other = {
-        **fired,
-        "sessionId": "s3",
-        "attachment": {**attachment, "hookEvent": "PostToolUse"},
-    }
-    info = {
-        **fired,
-        "sessionId": "s4",
-        "attachment": {
-            **attachment,
-            "content": ["ℹ verify[npm_outdated] left-pad 1.0.0 → current: 1.3.0"],
-        },
-    }
-    stream = [fired, quoted, other, info]
-    events = census.opportunity_events(stream, "fallback", set())
-    assert events == {
-        ("s1", "dossier:verify", "trigger", "main"),
-        ("s4", "dossier:verify", "trigger", "main"),
     }
 
 
