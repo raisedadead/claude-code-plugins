@@ -5,4 +5,4 @@ timeout_seconds: 180
 allowed_tools: [Skill, Read, Glob, Grep]
 ---
 
-Why was my last commit blocked on a column budget, and what did the column check flag?
+Are the lines in my change over the column budget, and what did the column check flag?

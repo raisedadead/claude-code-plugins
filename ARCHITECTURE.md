@@ -158,7 +158,7 @@ The ledger format has the same gap: a wave's constraints and rejected options go
 
 - **No fusion.** The two plugins stay separable.
 - **No required adapters in whetstone.** It needs nothing from the operator's rig. What dossier expects from the rig is one list, `plugins/dossier/ADAPTERS.md`.
-- **No new operator verbs by default.** A skill must earn its place against the six that dossier has, one per stage: `plan`, `build`, `ship`, `close`, `backprop`, `verify` (D3).
+- **No new operator verbs by default.** A skill must earn its place against the six that dossier has: `plan`, `program`, `build`, `ship`, `close`, `backprop` (D3).
 - **No assumed host parity.** Claude Code is the supported distribution. A host needs its own working adapter and evidence before it joins that list (D78).
 - **No third-party plugin dependencies.** See adoption order.
 - **No version pinning.** The commit SHA is the version. See `RESEARCH.md`.

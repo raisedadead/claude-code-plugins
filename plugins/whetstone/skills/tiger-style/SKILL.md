@@ -1,6 +1,6 @@
 ---
 name: tiger-style
-description: Check the column budget of the lines a change adds, and read that change against the TIGER_STYLE shape rules a script cannot judge. Use when the user asks about line length or column limits, to check code shape, what the column check flagged, or why a commit was blocked on a column budget.
+description: Check the column budget of the lines a change adds, and read that change against the TIGER_STYLE shape rules a script cannot judge. Use when the user asks about line length or column limits, to check code shape, or what the column check flagged.
 ---
 
 # tiger-style — one shape rule computed, the rest read by hand
@@ -10,7 +10,7 @@ One TIGER_STYLE rule is cheap to compute from a diff; the rest need a reader. Th
 ## When to use
 
 - Before committing a change that adds source lines.
-- When a build reports `TIGER: BLOCK` or `TIGER: NAG` and you need to know which limit applied.
+- When the check reports `TIGER: BLOCK` or `TIGER: NAG` and you need to know which limit applied.
 - When reviewing someone else's diff for shape rather than correctness.
 
 ## Run the check
@@ -36,7 +36,7 @@ Each offence prints as `path:line: <width> cols (limit <n>)` before the verdict 
 
 `CLEAN 0 files, 2 skipped` is a commit whose every file was prose, data, or declared `off` — a docs-only commit, or a bump of a lockfile the skip lists below name, reaches it correctly, and it is not a mistake. A bare `CLEAN 0 files` means no added, copied, modified, renamed or type-changed path was staged at all, which has two causes: an empty index, or a commit that stages only deletions. Deletions have no added lines to measure, so they reach neither counter. Check your `git add` over the bare form when the commit was meant to change a file.
 
-One run can turn up both kinds at once — a declared-limit offence in one file and a fallback offence in another. Every offence is printed either way, but `<n>` in the verdict counts only the kind the verdict names. A fallback offence is never counted into a `BLOCK` and never blocks a commit, whatever else the run found.
+One run can turn up both kinds at once — a declared-limit offence in one file and a fallback offence in another. Every offence is printed either way, but `<n>` in the verdict counts only the kind the verdict names. A fallback offence is never counted into a `BLOCK`, whatever else the run found.
 
 ### Which limit applies
 
@@ -51,7 +51,7 @@ A later section only wins if its value parses. `max_line_length = 0` in the more
 
 1. Nothing declared → 100 columns, and exceeding it only **nags**.
 
-The distinction is the point: a repo that has stated its limit gets it enforced, and a repo that has not gets told, never stopped. The env var carries whetstone's own prefix rather than a `DOSSIER_` one — this is whetstone's behaviour, and it must be configurable by someone who has never installed the dossier plugin.
+The distinction is the point: a line over a limit that the repo stated exits 1, and a line over the fallback exits 2. The env var carries whetstone's own prefix rather than a `DOSSIER_` one — this is whetstone's behaviour, and it must be configurable by someone who has never installed the dossier plugin.
 
 Prose and data formats are skipped outright by suffix — `.md`, `.markdown`, `.rst`, `.txt`, `.json`, `.jsonl`, `.csv`, `.tsv`, `.svg`, `.lock`, `.snap` — and by exact name: `go.sum`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`. A column limit describes a statement, not a record.
 
@@ -73,7 +73,7 @@ Treat this list the way `skill-smith` treats its reference checklists: the exit 
 Named so nobody assumes they work:
 
 - **Formatter configs as a limit source.** Prettier's `printWidth`, black's `line-length` and rustfmt's `max_width` are not read. Only `WHETSTONE_TIGER_COLS` and `.editorconfig` are.
-- **Full `.editorconfig` glob syntax.** Brace expansion, `*`, `**`, `?`, `[seq]` and `[!seq]` work. Escapes and numeric ranges (`{1..9}`) do not, and `[^seq]` is a literal `^` — the spec's negation form is `[!seq]`. Brace expansion is capped at 256 alternatives; past the cap the pattern is left unexpanded and matches nothing, so the file falls back to the advisory limit instead of stalling the commit.
+- **Full `.editorconfig` glob syntax.** Brace expansion, `*`, `**`, `?`, `[seq]` and `[!seq]` work. Escapes and numeric ranges (`{1..9}`) do not, and `[^seq]` is a literal `^` — the spec's negation form is `[!seq]`. Brace expansion is capped at 256 alternatives; past the cap the pattern is left unexpanded and matches nothing, so the file falls back to the fallback limit instead of stalling the check.
 - **Configurable tab width.** A tab advances to the next multiple of 8. `.editorconfig`'s `tab_width` and `indent_size` are not read.
 - **Per-language parsing.** Width is display columns — a tab advances to its stop, a CJK or otherwise wide character counts two, a combining mark counts zero. What is missing is an AST, so nothing here can measure a function's length or find a magic number, which is exactly why those rules sit in the manual pass above rather than in the table.
 
