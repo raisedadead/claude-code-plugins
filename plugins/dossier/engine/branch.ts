@@ -16,6 +16,8 @@ export type Review = {
 }
 
 export const REVIEWER = 'reviewer'
+export const SECURITY_REVIEWER = 'security-reviewer'
+const SMALL_EDIT_LINES = 20
 
 export const role = (agent: string): string => agent.replace(/^whetstone:/, '')
 
@@ -35,9 +37,27 @@ export function landedOn(cwd: string, sha: string, ref: string): boolean {
   return gitTry(cwd, 'merge-base', '--is-ancestor', sha, ref).code === 0
 }
 
+// security: diff-tree reads no diff config of the user interface, and these flags pin what is left to config and gitattributes.
+const PINNED = [
+  '-c',
+  'core.quotePath=true',
+  '-c',
+  'diff.suppressBlankEmpty=false',
+  'diff-tree',
+  '-r',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-relative',
+  '--ignore-submodules=none',
+  '--diff-algorithm=default',
+  '--indent-heuristic',
+]
+
 export function patchId(cwd: string, from: string, sha: string): string {
-  const done = run(['sh', '-c', 'git -C "$1" diff "$2..$3" | git -C "$1" patch-id --verbatim', 'sh', cwd, from, sha], cwd)
-  return done.code === 0 ? (done.out.trim().split(/\s/)[0] ?? '') : ''
+  const diff = ['git', ...PINNED, '--unified=3', '--find-renames', '--text', from, sha]
+  const done = run(['bash', '-o', 'pipefail', '-c', '"$@" | git patch-id --verbatim', 'bash', ...diff], cwd)
+  const ids = lines(done.out)
+  return done.code === 0 && ids.length === 1 ? (ids[0]?.split(' ')[0] ?? '') : ''
 }
 
 export function commitsIn(cwd: string, range: string): Commit[] {
@@ -136,4 +156,66 @@ export function reviews(cwd: string): Review[] {
         return []
       }
     })
+}
+
+export function remoteOf(cwd: string, branch: string): string {
+  return gitTry(cwd, 'config', `branch.${branch}.remote`).out.trim() || 'origin'
+}
+
+const OBJECT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+const ABSENT = '000000'
+const SUBMODULE = '160000'
+const PLAIN_FILE = '100644'
+
+type Change = { old: string; now: string; blobs: string[] }
+
+// security: no result when git cannot read the change, or when it holds a submodule commit or a NUL byte, which a line diff does not show.
+function textChanges(cwd: string, from: string, to: string): Change[] | undefined {
+  if (!OBJECT.test(from)) return undefined
+  const raw = gitTry(cwd, ...PINNED, '--raw', '--no-renames', '--no-abbrev', from, to)
+  if (raw.code !== 0) return undefined
+  const changes = lines(raw.out).map((line) => {
+    const [old = '', now = '', before = '', after = ''] = line.slice(1).split(' ')
+    return { old, now, blobs: [before, after].filter((id) => !/^0+$/.test(id)) }
+  })
+  if (changes.some((c) => c.old === SUBMODULE || c.now === SUBMODULE)) return undefined
+  const input = changes.flatMap((c) => c.blobs).join('\n')
+  const content = run(['git', 'cat-file', '--batch'], cwd, { input: `${input}\n` })
+  return changes.length > 0 && content.code === 0 && !content.out.includes('\0') ? changes : undefined
+}
+
+function smallEdit(cwd: string, from: string, to: string): boolean {
+  const changes = textChanges(cwd, from, to)
+  if (!changes?.every((c) => c.old === c.now || c.now === ABSENT || (c.old === ABSENT && c.now === PLAIN_FILE))) return false
+  const counted = gitTry(cwd, ...PINNED, '--numstat', '--no-renames', from, to)
+  const sizes = lines(counted.out)
+    .map((line) => line.split('\t'))
+    .map(([added, removed]) => Number(added) + Number(removed))
+  const total = sizes.reduce((sum, n) => sum + n, 0)
+  return counted.code === 0 && sizes.length === changes.length && sizes.every((n) => n > 0) && total <= SMALL_EDIT_LINES
+}
+
+export function missingReview(cwd: string, branch: string, base: string, tip: string): string | undefined {
+  const now = tree(cwd, tip)
+  const forkOf = (rev: string): string => {
+    const fetched = gitTry(cwd, 'merge-base', `refs/remotes/${remoteOf(cwd, branch)}/${base}`, rev)
+    return (fetched.code === 0 ? fetched : gitTry(cwd, 'merge-base', base, rev)).out.trim()
+  }
+  const from = forkOf(tip)
+  const patch = from ? patchId(cwd, from, tip) : ''
+  const own = reviews(cwd).filter((r) => sameBranch(r.branch, branch))
+  // security: the rig records a patch under the user's config, so a PASS also needs the same patch from the reviewed commit itself.
+  const proven = (r: Review): boolean => OBJECT.test(r.head) && patchId(cwd, forkOf(r.head), r.head) === patch && textChanges(cwd, from, tip) !== undefined
+  const samePatch = (r: Review): boolean => patch !== '' && r.patch === patch && r.base === base && (r.verdict !== 'PASS' || proven(r))
+  const newest = (agent: string): Review | undefined => own.findLast((r) => reviewedBy(r, agent) && (r.tree === now || samePatch(r)))
+  const review = newest(REVIEWER)
+  if (review && review.verdict !== 'PASS') return REVIEWER
+  if (!review) {
+    const local = (name = ''): string => name.replace(/^origin\//, '')
+    const last = own.findLast((r) => reviewedBy(r, REVIEWER))
+    if (last?.verdict !== 'PASS' || local(last.base) !== local(base) || !smallEdit(cwd, last.tree, now)) return REVIEWER
+  }
+  const security = newest(SECURITY_REVIEWER)
+  const secure = security ? security.verdict === 'PASS' : review !== undefined || !own.some((r) => reviewedBy(r, SECURITY_REVIEWER))
+  return secure ? undefined : SECURITY_REVIEWER
 }

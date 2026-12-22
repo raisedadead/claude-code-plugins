@@ -259,6 +259,20 @@ test('close refuses a branch with unreviewed commits and names --drop', () => {
   assert.ok(path)
 })
 
+test('close takes a PASS with a small edit after it, but not past a later CHANGES', () => {
+  for (const [verdicts, code] of [
+    [['PASS'], 0],
+    [['PASS', 'CHANGES'], 1],
+  ] as const) {
+    const cwd = repo()
+    branched(cwd)
+    recordReview(cwd, verdicts[0])
+    sh(cwd, 'seq 10 >> src/b.ts && git commit -qam "fix(b): ten lines"')
+    for (const verdict of verdicts.slice(1)) recordReview(cwd, verdict)
+    assert.equal(ds(cwd, 'close', 'all built').code, code, verdicts.join(', '))
+  }
+})
+
 test('close keeps a line that is already dropped, and a plan with no commit row closes as before', () => {
   const cwd = repo()
   const path = branched(cwd)

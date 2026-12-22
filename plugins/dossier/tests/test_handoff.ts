@@ -229,7 +229,214 @@ test('a built branch walks review, shape, push, CI and close', () => {
   assert.equal(ds(cwd, 'handoff').out, 'operator: O3 Approve the PR\noperator: O101 Sign the release')
   ds(cwd, 'set', 'O101', 'done', 'signed')
   sh(cwd, 'echo y > src/b.ts && git commit -qam "fix(b): one more"')
+  assert.match(ds(cwd, 'handoff').out, /review the branch with whetstone:security-reviewer$/, 'a small edit keeps the reviewer PASS, not the security one')
+  sh(cwd, 'seq 30 > src/b.ts && git commit -qam "fix(b): many more"')
   assert.match(ds(cwd, 'handoff').out, /review the branch$/)
+})
+
+const REVIEW = 'next: /dossier:ship — review the branch'
+const SECURITY = `${REVIEW} with whetstone:security-reviewer`
+
+function passed(): string {
+  const cwd = repo()
+  built(cwd)
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  recordReview(cwd, 'PASS')
+  return cwd
+}
+
+function edit(cwd: string, command: string): string {
+  sh(cwd, `${command} && git add -A && git commit -qm "fixup! feat(b): add the b module"`)
+  return ds(cwd, 'handoff').out
+}
+
+test('a PASS holds for 20 changed lines in all, and not for 21', () => {
+  const cwd = passed()
+  assert.match(edit(cwd, 'seq 10 >> src/b.ts'), /ds shape folds/)
+  assert.match(edit(cwd, 'seq 10 > lib/d.ts'), /ds shape folds/)
+  assert.equal(edit(cwd, 'echo one >> src/b.ts'), REVIEW, 'the lines count from the reviewed tree')
+  recordReview(cwd, 'PASS')
+  assert.match(edit(cwd, 'rm lib/d.ts'), /ds shape folds/)
+  assert.equal(edit(cwd, 'echo z > src/b.ts'), REVIEW, 'deleted lines count too')
+})
+
+test('a small edit keeps no PASS that a later CHANGES or another base takes away', () => {
+  const cwd = passed()
+  assert.match(edit(cwd, 'echo one >> src/b.ts'), /ds shape folds/)
+  recordReview(cwd, 'CHANGES')
+  assert.equal(ds(cwd, 'handoff').out, REVIEW)
+  recordReview(cwd, 'PASS', { base: 'origin/main' })
+  assert.match(edit(cwd, 'echo two >> src/b.ts'), /ds shape folds/, 'origin/main is read as main')
+  for (const base of ['release', undefined]) {
+    recordReview(cwd, 'PASS', { base } as { base: string })
+    assert.equal(edit(cwd, 'echo three >> src/b.ts'), REVIEW, `base ${base}`)
+  }
+})
+
+test('a small edit with a change that has no line count needs a review', () => {
+  const small = 'echo one >> src/b.ts'
+  const cwd = passed()
+  assert.match(edit(cwd, small), /ds shape folds/)
+  for (const [command, why] of [
+    ['printf "a\\0b" > src/bin', 'a binary file'],
+    ['chmod +x src/b.ts', 'a changed mode'],
+    ['chmod -x src/b.ts && echo x >> src/b.ts', 'a changed mode beside a changed line'],
+    [': > src/empty', 'an added empty file'],
+    [`rm src/empty && ${small}`, 'a deleted empty file'],
+    ['seq 30 > src/long.ts', 'a long file'],
+    ['git mv src/long.ts src/moved.ts', 'a moved file'],
+    ['git update-index --add --cacheinfo 160000,$(git rev-parse HEAD),sub && mkdir sub', 'a submodule commit'],
+  ]) {
+    assert.equal(edit(cwd, command), REVIEW, why)
+    recordReview(cwd, 'PASS')
+  }
+})
+
+test('a reviewed tree that git cannot read holds no PASS', () => {
+  const cwd = passed()
+  assert.match(edit(cwd, 'echo one >> src/b.ts'), /ds shape folds/)
+  for (const tree of ['f'.repeat(40), 'not-the-tree', 'main', '--cached', '']) {
+    recordReview(cwd, 'PASS', { tree })
+    assert.equal(ds(cwd, 'handoff').out, REVIEW, tree)
+  }
+})
+
+test('after a security review, a small edit needs a new security PASS', () => {
+  const cwd = passed()
+  assert.match(edit(cwd, 'echo one >> src/b.ts'), /ds shape folds/)
+  recordReview(cwd, 'PASS', { agent: 'whetstone:security-reviewer' })
+  assert.match(ds(cwd, 'handoff').out, /ds shape folds/, 'the security PASS is on this tree')
+  assert.equal(edit(cwd, 'echo two >> src/b.ts'), SECURITY)
+  assert.match(ds(cwd, 'close', 'x').err, /no passing whetstone:security-reviewer review for its tip/)
+  recordReview(cwd, 'PASS', { agent: 'security-reviewer' })
+  assert.match(ds(cwd, 'handoff').out, /ds shape folds/)
+  recordReview(cwd, 'CHANGES', { agent: 'security-reviewer' })
+  assert.equal(ds(cwd, 'handoff').out, SECURITY, 'the newest security record decides')
+})
+
+const FOLD = /ds shape folds/
+
+// workaround:rig-patch-id the rig writes the recorded patch with this command, under the user's config.
+function rigPatch(cwd: string): string {
+  return sh(cwd, 'git diff "$(git merge-base main HEAD)..HEAD" | git patch-id --verbatim').split(' ')[0] ?? ''
+}
+
+function rebased(cwd: string): string {
+  sh(cwd, 'git switch -q main && seq 30 > m.txt && git add m.txt && git commit -qm "chore: move main" && git switch -q demo && git rebase -q --keep-empty main')
+  return ds(cwd, 'handoff').out
+}
+
+test('of the records on the present tree, the newest decides', () => {
+  const cwd = passed()
+  assert.match(ds(cwd, 'handoff').out, FOLD)
+  recordReview(cwd, 'CHANGES')
+  assert.equal(ds(cwd, 'handoff').out, REVIEW)
+  assert.match(ds(cwd, 'close', 'x').err, /no passing review for its tip/)
+  recordReview(cwd, 'PASS')
+  assert.match(ds(cwd, 'handoff').out, FOLD)
+  recordReview(cwd, 'PASS', { agent: 'security-reviewer' })
+  recordReview(cwd, 'CHANGES', { agent: 'security-reviewer' })
+  assert.equal(ds(cwd, 'handoff').out, SECURITY)
+  assert.match(ds(cwd, 'close', 'x').err, /no passing whetstone:security-reviewer review for its tip/)
+})
+
+test('of the records on the same patch, the newest decides, across a rebase', () => {
+  const cwd = passed()
+  const patch = rigPatch(cwd)
+  recordReview(cwd, 'PASS', { patch })
+  assert.match(rebased(cwd), FOLD)
+  recordReview(cwd, 'CHANGES', { patch })
+  assert.equal(ds(cwd, 'handoff').out, REVIEW)
+  assert.equal(ds(cwd, 'close', 'x').code, 1)
+  recordReview(cwd, 'PASS', { patch })
+  assert.equal(ds(cwd, 'close', 'x').code, 0)
+})
+
+test('a changed submodule commit ends the PASS under diff.submodule=log, and so does a file after it', () => {
+  const kept: string[] = []
+  for (const [command, why] of [
+    ['git update-index --cacheinfo 160000,$(git rev-parse main),mid', 'the submodule'],
+    ['seq 30 > z.ts && git add z.ts', 'a file sorted after the submodule'],
+  ]) {
+    const cwd = repo()
+    sh(
+      cwd,
+      'mkdir mid && git config diff.submodule log && git update-index --add --cacheinfo 160000,$(git rev-parse HEAD),mid && git commit -qm "chore: add mid"',
+    )
+    built(cwd)
+    ds(cwd, 'set', 'O3', 'done', 'approved')
+    sh(cwd, 'git update-index --cacheinfo 160000,$(git rev-parse HEAD),mid && git commit -qm "fixup! feat(b): add the b module"')
+    const patch = rigPatch(cwd)
+    for (const agent of ['reviewer', 'security-reviewer']) recordReview(cwd, 'PASS', { patch, agent })
+    assert.match(ds(cwd, 'handoff').out, FOLD, 'the reviewed tree')
+    sh(cwd, `${command} && git commit -qm "fixup! feat(b): add the b module"`)
+    assert.equal(rigPatch(cwd), patch, 'the rig sees one patch')
+    if (ds(cwd, 'handoff').out !== REVIEW) kept.push(why)
+  }
+  assert.deepEqual(kept, [])
+})
+
+test('a patch that was recorded for more than the present change holds no PASS', () => {
+  const cwd = repo()
+  sh(cwd, 'git config diff.submodule log')
+  built(cwd)
+  ds(cwd, 'set', 'O3', 'done', 'approved')
+  sh(cwd, 'git update-index --add --cacheinfo 160000,$(git rev-parse HEAD),zmid && git commit -qm "fixup! feat(b): add the b module"')
+  recordReview(cwd, 'PASS', { patch: rigPatch(cwd) })
+  sh(cwd, 'git update-index --force-remove zmid&& git commit -qm "fixup! feat(b): add the b module"')
+  assert.equal(ds(cwd, 'handoff').out, REVIEW)
+})
+
+test('user config does not change the patch of a plain rebase', () => {
+  const cwd = passed()
+  recordReview(cwd, 'PASS', { patch: rigPatch(cwd) })
+  sh(
+    cwd,
+    'git config diff.noprefix true && git config diff.submodule log && git config color.ui always && git config diff.external false && git config diff.context 0 && git config diff.renames false',
+  )
+  assert.match(rebased(cwd), FOLD)
+})
+
+test('a gitattribute that hides a change from git diff keeps no PASS', () => {
+  const kept: string[] = []
+  for (const [attribute, before, after, why] of [
+    ['*.ts diff=same', 'seq 5 > src/long.ts', 'seq 40 > src/long.ts', 'a text converter'],
+    ['*.bin diff', 'printf "a\\0b\\n" > src/x.bin', 'printf "a\\0c\\n" > src/x.bin', 'a binary file marked as text'],
+  ]) {
+    const cwd = passed()
+    sh(cwd, `git config diff.same.textconv "echo same #" && echo "${attribute}" > .git/info/attributes`)
+    edit(cwd, before)
+    const patch = rigPatch(cwd)
+    recordReview(cwd, 'PASS', { patch })
+    const out = edit(cwd, after)
+    assert.equal(rigPatch(cwd), patch, 'the rig sees one patch')
+    if (out !== REVIEW) kept.push(why)
+  }
+  assert.deepEqual(kept, [])
+})
+
+test('a small edit keeps a new text file, and no change that its line count hides', () => {
+  const kept: string[] = []
+  for (const command of [
+    'seq 20 > src/new.ts',
+    'printf "a\\0b\\n" > src/x.bin',
+    'ln -s a.ts src/link.ts',
+    'echo x > src/run.sh && chmod +x src/run.sh',
+    'git mv src/b.ts src/c.ts && chmod +x src/c.ts',
+  ]) {
+    const cwd = passed()
+    sh(cwd, 'echo "*.bin diff" > .git/info/attributes')
+    if (FOLD.test(edit(cwd, command))) kept.push(command)
+  }
+  assert.deepEqual(kept, ['seq 20 > src/new.ts'])
+})
+
+test('a rebase with the same patch keeps the PASS in handoff', () => {
+  const cwd = passed()
+  const patch = sh(cwd, 'git diff main..demo | git patch-id --verbatim').split(' ')[0] ?? ''
+  recordReview(cwd, 'PASS', { patch })
+  sh(cwd, 'git switch -q main && seq 30 > m.txt && git add . && git commit -qm "chore: move main" && git switch -q demo && git rebase -q --keep-empty main')
+  assert.match(ds(cwd, 'handoff').out, /ds shape folds/)
 })
 
 test('a branch that lands on the base by fast-forward goes to CI and close with no pull request', () => {

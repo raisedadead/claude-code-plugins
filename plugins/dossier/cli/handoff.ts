@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { commitsIn, fixupTarget, landedOn, REVIEWER, reviewedBy, reviews, sameBranch } from '../engine/branch.ts'
+import { commitsIn, fixupTarget, landedOn, missingReview, remoteOf, REVIEWER, sameBranch } from '../engine/branch.ts'
 import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '../engine/plan.ts'
 import { resumeHint } from '../engine/program.ts'
 import { ready, type State, waitsOnOperator } from '../engine/rows.ts'
@@ -29,10 +29,6 @@ function planStep(cwd: string, dossier: Dossier, text: string): string {
   return 'next: /dossier:plan — the plan changed after its check: ds amend <notes file>'
 }
 
-export function remoteOf(cwd: string, branch: string): string {
-  return gitTry(cwd, 'config', `branch.${branch}.remote`).out.trim() || 'origin'
-}
-
 function ciLine(dossier: Dossier, sha: string): string | undefined {
   return worklog(dossier)
     .filter((line) => / ci (start|OK|NONE|FAIL) /.test(line) && line.includes(` ${sha}`))
@@ -54,9 +50,8 @@ function shipStep(cwd: string, dossier: Dossier, head: Record<string, string>, o
   const base = head.base ?? 'main'
   const tip = tipOf(cwd, branch)
   if (!tip) return open ? undefined : 'close: /dossier:close "<one line>"'
-  const tree = git(cwd, 'rev-parse', `${tip}^{tree}`)
-  const passed = reviews(cwd).some((r) => sameBranch(r.branch, branch) && r.tree === tree && r.verdict === 'PASS' && reviewedBy(r, REVIEWER))
-  if (!passed) return 'next: /dossier:ship — review the branch'
+  const missing = missingReview(cwd, branch, base, tip)
+  if (missing) return `next: /dossier:ship — review the branch${missing === REVIEWER ? '' : ` with whetstone:${missing}`}`
   const from = gitTry(cwd, 'merge-base', base, tip).out.trim()
   const fixups = from ? commitsIn(cwd, `${from}..${tip}`).filter((c) => fixupTarget(c.subject)).length : 0
   if (fixups) return `next: /dossier:ship — ds shape folds ${fixups} fixup! commits`

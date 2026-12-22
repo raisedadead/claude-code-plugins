@@ -8,13 +8,12 @@ import {
   defaultBase,
   fixupTarget,
   mergeBase,
+  missingReview,
   onRemote,
-  patchId,
   REVIEWER,
-  reviewedBy,
-  reviews,
   role,
   sameBranch,
+  SECURITY_REVIEWER,
   tree as treeOf,
   worktreeOf,
 } from '../engine/branch.ts'
@@ -40,7 +39,7 @@ import {
   write,
 } from '../engine/store.ts'
 import { render, triage, writeLaterView } from '../engine/triage.ts'
-import { remoteOf, tipOf } from './handoff.ts'
+import { tipOf } from './handoff.ts'
 import { type Args, checkedVerdict, dossierOf, findingsOf, flag, guard, lastPlanCheck, REVIEW_LABELS, runChecks, workOn } from './plan.ts'
 
 function optionalDossier(cwd: string, args: Args): Dossier | undefined {
@@ -206,31 +205,19 @@ function needsReview(cwd: string, dossier: Dossier, text: string): void {
   const branch = head.branch ?? ''
   const base = head.base ?? 'main'
   const tip = tipOf(cwd, branch)
+  const missing = tip ? missingReview(cwd, branch, base, tip) : undefined
   const passed = tip
-    ? reviewedTip(cwd, branch, base, tip)
+    ? !missing
     : /^- \S+ \S+ record review PASS /.test(
         worklog(dossier)
           .filter((l) => /^- \S+ \S+ record review (PASS|CHANGES) /.test(l))
           .pop() ?? '',
       )
+  const security = missing === SECURITY_REVIEWER
   if (!passed)
     throw new Refusal(
-      `${branch} has no passing review ${tip ? 'for its tip' : 'in the worklog'}: run ds pack review and get a fresh review, or close it as dropped with ds close --drop "<reason>"`,
+      `${branch} has no passing ${security ? `whetstone:${SECURITY_REVIEWER} ` : ''}review ${tip ? 'for its tip' : 'in the worklog'}: run ds pack review${security ? ` --agent whetstone:${SECURITY_REVIEWER}` : ''} and get a fresh review, or close it as dropped with ds close --drop "<reason>"`,
     )
-}
-
-function reviewedTip(cwd: string, branch: string, base: string, tip: string): boolean {
-  const tree = git(cwd, 'rev-parse', `${tip}^{tree}`)
-  const fetched = gitTry(cwd, 'merge-base', `refs/remotes/${remoteOf(cwd, branch)}/${base}`, tip)
-  const from = (fetched.code === 0 ? fetched : gitTry(cwd, 'merge-base', base, tip)).out.trim()
-  const patch = from ? patchId(cwd, from, tip) : ''
-  return reviews(cwd).some(
-    (r) =>
-      sameBranch(r.branch, branch) &&
-      r.verdict === 'PASS' &&
-      reviewedBy(r, REVIEWER) &&
-      (r.tree === tree || (patch !== '' && r.patch === patch && r.base === base)),
-  )
 }
 
 export function cmdClose(cwd: string, args: Args): string {
