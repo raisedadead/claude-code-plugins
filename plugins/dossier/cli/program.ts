@@ -15,16 +15,38 @@ import {
   RESULT,
   SLUG,
 } from '../engine/program.ts'
-import { formatRow, isOpen, isPaused, needs, type Row, waitsOnOperator, type Who } from '../engine/rows.ts'
+import { formatRow, isOpen, isPaused, needs, type Row, type State, waitsOnOperator, type Who } from '../engine/rows.ts'
 import { Refusal } from '../engine/sh.ts'
-import { type Dossier, ledgerFiles, ledgerRoot, liveDossiers, now, read, readOr, REGISTER_HEAD, registerFile, takeId, write } from '../engine/store.ts'
+import {
+  type Dossier,
+  keptDossiers,
+  ledgerFiles,
+  ledgerRoot,
+  liveDossiers,
+  now,
+  read,
+  readOr,
+  REGISTER_HEAD,
+  registerFile,
+  takeId,
+  write,
+} from '../engine/store.ts'
 import { rowStates } from '../engine/triage.ts'
 import { statusOf } from './handoff.ts'
 import { type Args, checked, flag, setState } from './plan.ts'
 
 const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
-type View = { slug: string; state: 'paused' | 'active' | 'finished'; summary: string; groups: Map<Group, string[]>; total: number; next?: string }
+type Line = { id: string; state?: State; who?: Who; title?: string; tail?: string; lane: string; brief: string; group: Group; slug?: string; name?: string }
+type View = {
+  slug: string
+  state: 'paused' | 'active' | 'finished'
+  summary: string
+  groups: Map<Group, string[]>
+  listed: Line[]
+  total: number
+  next?: string
+}
 
 const offRegister = (id: string): string => `- ${id} · ${/^O\d+$/.test(id) ? 'not in OPEN-WORK.md' : 'not a line ID'}`
 
@@ -36,11 +58,28 @@ function view(root: string, slug: string): View {
   for (const row of [register, ...plans.map((file) => rows(read(file)).rows)].flat()) if (!known.has(row.id)) known.set(row.id, row)
   const states = rowStates(root)
   const owners = new Map<string, Dossier>(liveDossiers(root).map((d) => [header(read(d.file)).row ?? '', d]))
+  const plansByLine = new Map<string, Dossier>()
+  for (const d of keptDossiers(root)) {
+    const id = header(read(d.file)).row
+    if (id && !plansByLine.has(id)) plansByLine.set(id, d)
+  }
   const groups = new Map<Group, string[]>(GROUPS.map((name) => [name, []]))
-  const put = (name: Group, text: string): void => void groups.get(name)?.push(text)
+  const listed: Line[] = []
   let next: string | undefined
   for (const line of lines) {
     const row = register.find((r) => r.id === line.id)
+    const linked = plansByLine.get(line.id)
+    const put = (group: Group, text: string, shown?: Omit<Row, 'id'>): void => {
+      groups.get(group)?.push(text)
+      listed.push({
+        id: line.id,
+        ...(shown ? { state: shown.state, who: shown.who, title: shown.title, tail: shown.tail } : {}),
+        lane: line.lane,
+        brief: line.brief,
+        group,
+        ...(linked ? { slug: linked.slug, name: linked.name } : {}),
+      })
+    }
     if (!row) {
       put('Fix the page', offRegister(line.id))
       continue
@@ -51,19 +90,20 @@ function view(root: string, slug: string): View {
     const result = row.state === 'done' || row.state === 'drop' ? undefined : RESULT.exec(line.brief)?.[0]
     const item = (...parts: string[]): string =>
       [`- ${row.id} ${title}`, ...(line.lane ? [`lane ${line.lane}`] : []), ...parts.filter(Boolean), ...(result ? [result] : [])].join(' · ')
+    const shown = { ...row, title }
     const after = needs(row)
     const open = (after ?? []).filter((id) => states.get(id) !== 'done')
-    if (row.state === 'done') put('Done', item(row.tail))
-    else if (row.state === 'drop') put('Dropped', item(row.tail))
-    else if (row.state === 'later') put('Later', item(row.tail))
-    else if (!after) put('Fix the page', item(`its tail is not after O<N>, O<M>: ${row.tail}`))
-    else if (isPaused(row)) put('Paused', item(row.tail))
-    else if (dossier) put('In progress', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')))
-    else if (open.length) put('Blocked', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`))
-    else if (row.state === 'now') put('In progress', item())
-    else if (waitsOnOperator(row, states)) put('Waits on you', item())
+    if (row.state === 'done') put('Done', item(row.tail), shown)
+    else if (row.state === 'drop') put('Dropped', item(row.tail), shown)
+    else if (row.state === 'later') put('Later', item(row.tail), shown)
+    else if (!after) put('Fix the page', item(`its tail is not after O<N>, O<M>: ${row.tail}`), shown)
+    else if (isPaused(row)) put('Paused', item(row.tail), shown)
+    else if (dossier) put('In progress', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')), shown)
+    else if (open.length) put('Blocked', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`), shown)
+    else if (row.state === 'now') put('In progress', item(), shown)
+    else if (waitsOnOperator(row, states)) put('Waits on you', item(), shown)
     else {
-      put('Ready to start', item(row.who === 'A' && line.lane !== CHECK_LANE ? `start: /dossier:plan, ds new <slug> --adopt ${row.id}` : ''))
+      put('Ready to start', item(row.who === 'A' && line.lane !== CHECK_LANE ? `start: /dossier:plan, ds new <slug> --adopt ${row.id}` : ''), shown)
       next ??= `${row.id} ${row.title}`
     }
   }
@@ -73,7 +113,7 @@ function view(root: string, slug: string): View {
   const idle = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Ready to start') === 0
   const state = lines.length > 0 && ended === lines.length ? 'finished' : idle ? 'paused' : 'active'
   const summary = `${slug} · ${state} · done ${count('Done')}/${total} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
-  return { slug, state, summary, groups, total, next }
+  return { slug, state, summary, groups, listed, total, next }
 }
 
 function render({ summary, groups }: View): string {
@@ -102,7 +142,11 @@ export function cmdProgramStatus(cwd: string, args: Args): string {
   const all = programs(root)
   const slug = args._[0]
   if (slug !== undefined && !all.includes(slug)) throw new Refusal(`no program ${slug}; programs: ${all.join(', ') || 'none'}`)
-  if (args.flags.json) return JSON.stringify({ programs: (slug ? [slug] : all).map((name) => entry(view(root, name))) })
+  if (args.flags.json) {
+    if (slug === undefined) return JSON.stringify({ programs: all.map((name) => entry(view(root, name))) })
+    const one = view(root, slug)
+    return JSON.stringify({ programs: [{ ...entry(one), lines: one.listed }] })
+  }
   const pick = slug ?? (all.length === 1 ? all[0] : undefined)
   if (pick) return render(view(root, pick))
   if (!all.length) return 'no program in this ledger; start one with ds program new <slug> "<title>"'

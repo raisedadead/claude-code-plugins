@@ -77,7 +77,7 @@ export const COMMANDS: Record<string, Command> = {
   'program status': {
     run: cmdProgramStatus,
     usage:
-      'program status [<slug>] [--json]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }; writes nothing',
+      'program status [<slug>] [--json]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }, and with a slug also lines: [{ id, state?, who?, title?, tail?, lane, brief, group, slug?, name? }]; writes nothing',
   },
   'program pause': {
     run: cmdProgramPause,

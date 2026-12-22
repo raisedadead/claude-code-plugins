@@ -138,7 +138,7 @@ test('program: status groups the lines in plain words', () => {
   assert.match(ds(cwd, 'program', 'status', 'nope').err, /no program nope/)
   const entry = { slug: 'identity', state: 'active', done: 1, total: 11, yours: 1, ready: 1, blocked: 1, next: 'O15 Build part two' }
   assert.deepEqual(JSON.parse(ds(cwd, 'program', 'status', '--json').out), { programs: [entry] })
-  assert.deepEqual(JSON.parse(ds(cwd, 'program', 'status', 'identity', '--json').out), { programs: [entry] })
+  assert.deepEqual(Object.keys(JSON.parse(ds(cwd, 'program', 'status', 'identity', '--json').out).programs[0]), [...Object.keys(entry), 'lines'])
   delete process.env.CLAUDE_CODE_SESSION_ID
   assert.deepEqual(
     [open, plan, page].map((path) => file(path)),
@@ -151,6 +151,60 @@ test('program: status groups the lines in plain words', () => {
     ds(cwd, 'program', 'status').out,
     'identity · active · done 1/11 · yours 1 · ready 1 · blocked 1\nother · finished · done 1/1 · yours 0 · ready 0 · blocked 0',
   )
+})
+
+test('program status with a slug prints each line as JSON', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(
+    open,
+    register(
+      [
+        '- O10 done A dossier 2026-10-01-base · a1b2c3',
+        '- O11 next A dossier 2026-11-14-feature',
+        '- O12 next H Give the go · after O11',
+        '- O13 next A Build part two',
+      ].join('\n'),
+    ),
+  )
+  const plan = (title: string, row: string) => `# ${title}\n\nstate: build\nbranch: b\nrow: ${row}\n\n## Rows\n\n- O50 next A Part\n`
+  file(join(cwd, '.scratchpad/dossier/_archive/2026-10-01-base/DOSSIER.md'), plan('base', 'O10'))
+  file(join(cwd, '.scratchpad/dossier/2026-11-14-feature/DOSSIER.md'), plan('Ship the feature', 'O11'))
+  const page = ds(cwd, 'program', 'new', 'p', 'T').out
+  const map = ['| O10 | A | Base. done when it runs |', '| O11 | B | |', '| O12 | | |', '| O13 | B | Two. done when it builds |', '| O19 | C | Gone |']
+  file(page, file(page).replace('|---|---|---|', ['|---|---|---|', ...map].join('\n')))
+
+  const [program] = JSON.parse(ds(cwd, 'program', 'status', 'p', '--json').out).programs
+  assert.deepEqual(program.lines, [
+    {
+      id: 'O10',
+      state: 'done',
+      who: 'A',
+      title: 'dossier 2026-10-01-base',
+      tail: 'a1b2c3',
+      lane: 'A',
+      brief: 'Base. done when it runs',
+      group: 'Done',
+      slug: 'base',
+      name: '2026-10-01-base',
+    },
+    {
+      id: 'O11',
+      state: 'next',
+      who: 'A',
+      title: 'Ship the feature',
+      tail: '',
+      lane: 'B',
+      brief: '',
+      group: 'In progress',
+      slug: 'feature',
+      name: '2026-11-14-feature',
+    },
+    { id: 'O12', state: 'next', who: 'H', title: 'Give the go', tail: 'after O11', lane: '', brief: '', group: 'Blocked' },
+    { id: 'O13', state: 'next', who: 'A', title: 'Build part two', tail: '', lane: 'B', brief: 'Two. done when it builds', group: 'Ready to start' },
+    { id: 'O19', lane: 'C', brief: 'Gone', group: 'Fix the page' },
+  ])
+  assert.equal('lines' in JSON.parse(ds(cwd, 'program', 'status', '--json').out).programs[0], false)
 })
 
 test('program: status shows paused when only paused lines are open, and leaves dropped lines out of the total', () => {
@@ -170,7 +224,11 @@ test('program: status shows paused when only paused lines are open, and leaves d
       ].join('\n'),
     ),
   )
-  const status = (slug: string) => JSON.parse(ds(cwd, 'program', 'status', slug, '--json').out).programs[0]
+  const status = (slug: string) => {
+    const [program] = JSON.parse(ds(cwd, 'program', 'status', slug, '--json').out).programs
+    delete program.lines
+    return program
+  }
   const make = (slug: string, ids: string[]) => mapOf(ds(cwd, 'program', 'new', slug, 'T').out, ids)
   make('held', ['O10', 'O11', 'O12', 'O13', 'O14'])
   make('ready', ['O12', 'O15'])
