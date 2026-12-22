@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { header, replaceSection, section, table } from './plan.ts'
+import type { Row } from './rows.ts'
 import { dossierHome, ledgerFiles, read, registerFile } from './store.ts'
 
 export const CHECK_LANE = 'check'
@@ -31,6 +32,25 @@ export function page(title: string): string {
 
 export function mapLines(text: string): MapLine[] {
   return table(section(text, 'Map')).map(([id = '', lane = '', brief = '']) => ({ id, lane, brief }))
+}
+
+export type Was = { state: 'now' | 'next' | 'wait'; tail: string }
+
+export function pausedTail(slug: string, reason: string, was: Row): string {
+  return `paused: ${reason} (program ${slug}; was ${was.state}${was.tail ? ` · ${was.tail}` : ''})`
+}
+
+const PAUSE = /^paused: .*? \(program ([a-z0-9][a-z0-9-]*); was (now|next|wait)(?: · (.*))?\)$/s
+
+export function pausedBy(tail: string): { slug: string; was: Was } | undefined {
+  const found = PAUSE.exec(tail)
+  const [, slug = '', state = '', was = ''] = found ?? []
+  return found ? { slug, was: { state: state as Was['state'], tail: was } } : undefined
+}
+
+export function resumeHint(line: Row): string {
+  const by = pausedBy(line.tail)
+  return by ? `ds program resume ${by.slug}` : `ds set ${line.id} next --who A`
 }
 
 export function mapsNaming(root: string, id: string): MapLine[] {

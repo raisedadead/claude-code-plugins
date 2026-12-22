@@ -2,7 +2,7 @@ import { Refusal } from '../engine/sh.ts'
 import { cmdAnchors, cmdDone, cmdIntegrate, cmdLanes, cmdMission, cmdNext, cmdVerify } from './build.ts'
 import { cmdCi, cmdHandoff, cmdRows, cmdStatus, cmdTurn } from './handoff.ts'
 import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdPin, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
-import { cmdProgramAdd, cmdProgramClose, cmdProgramNew, cmdProgramStatus } from './program.ts'
+import { cmdProgramAdd, cmdProgramClose, cmdProgramNew, cmdProgramPause, cmdProgramResume, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
 
 type Command = { run: (cwd: string, args: Args) => string; usage: string }
@@ -72,6 +72,16 @@ export const COMMANDS: Record<string, Command> = {
     run: cmdProgramStatus,
     usage:
       'program status [<slug>] [--json]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }; writes nothing',
+  },
+  'program pause': {
+    run: cmdProgramPause,
+    usage:
+      'program pause <slug> "<reason>"  set each open line on the map (now, next, or a wait that is not paused) to wait with the tail "paused: <reason> (program <slug>; was <state> · <tail>)"; the owner stays; a line that cannot be written stops the whole command with nothing written',
+  },
+  'program resume': {
+    run: cmdProgramResume,
+    usage:
+      'program resume <slug>  give each line that ds program pause wrote its state and tail back, with the owner it has now; a paused line written another way stays and is named',
   },
   'program close': {
     run: cmdProgramClose,

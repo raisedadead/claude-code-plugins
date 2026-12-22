@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { commitsIn, fixupTarget, landedOn, REVIEWER, reviewedBy, reviews, sameBranch } from '../engine/branch.ts'
 import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '../engine/plan.ts'
+import { resumeHint } from '../engine/program.ts'
 import { ready, type State, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, queueOf, rowStates, stuckCause } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
@@ -72,8 +73,7 @@ function shipStep(cwd: string, dossier: Dossier, head: Record<string, string>, o
 export function cmdHandoff(cwd: string, args: Args): string {
   const dossier = dossierOf(cwd, args)
   const hold = holdOf(ledgerRoot(cwd), dossier)
-  if (hold)
-    return `held: ${dossier.slug} waits on its line ${hold.id} (${hold.state}${hold.tail ? `: ${hold.tail}` : ''}); resume: ds set ${hold.id} next --who A`
+  if (hold) return `held: ${dossier.slug} waits on its line ${hold.id} (${hold.state}${hold.tail ? `: ${hold.tail}` : ''}); resume: ${resumeHint(hold)}`
   const text = read(dossier.file)
   const head = header(text)
   if (!planReady(text, worklog(dossier))) return planStep(cwd, dossier, text)

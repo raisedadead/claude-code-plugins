@@ -388,6 +388,79 @@ test('program: a ready agent line names the command that starts its dossier', ()
   assert.equal(JSON.parse(ds(cwd, 'program', 'status', 'p', '--json').out).programs[0].next, 'O10 Build the core', 'next keeps its form')
 })
 
+test('program: pause marks each open line paused and resume gives each its state and tail back', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const body = [
+    '- O10 done A Ship the base · a1b2c3',
+    '- O11 now A Running work',
+    '- O12 wait H Ask the operator · answer on X',
+    '- O13 wait A Plain wait',
+    '- O14 wait A Odd tail · after O10; see (a; b) and (c)',
+    '- O15 later A Someday · until 2027-01-01',
+    '- O16 next H Give the go · after O10',
+    '- O17 wait A Held by hand · paused: by the operator',
+    '- O18 drop A Old · replaced',
+  ]
+  file(open, register(body.join('\n')))
+  const page = ds(cwd, 'program', 'new', 'p', 'T').out
+  mapOf(page, ['O10', 'O11', 'O12', 'O13', 'O14', 'O15', 'O16', 'O17', 'O18'])
+  const before = file(open)
+  assert.equal(ds(cwd, 'program', 'pause', 'p').code, 2, 'a reason is needed')
+  assert.match(ds(cwd, 'program', 'pause', 'nope', 'x').err, /no program nope/)
+
+  const paused = ds(cwd, 'program', 'pause', 'p', 'the', 'vendor', 'is', 'late')
+  assert.equal(paused.code, 0, paused.err)
+  const text = file(open)
+  for (const id of ['O10', 'O15', 'O17', 'O18'])
+    assert.equal(text.match(new RegExp(`^- ${id} .*$`, 'm'))?.[0], before.match(new RegExp(`^- ${id} .*$`, 'm'))?.[0], `${id} does not change`)
+  assert.match(text, /^- O11 wait A Running work · paused: the vendor is late \(program p; was now\)$/m)
+  assert.match(text, /^- O12 wait H Ask the operator · paused: the vendor is late \(program p; was wait · answer on X\)$/m, 'the owner stays')
+  assert.match(text, /^- O13 wait A Plain wait · paused: the vendor is late \(program p; was wait\)$/m)
+  assert.match(text, /^- O16 wait H Give the go · paused: the vendor is late \(program p; was next · after O10\)$/m)
+  const status = ds(cwd, 'program', 'status', 'p').out
+  assert.match(status, /Paused \(\d\)/)
+  assert.doesNotMatch(status, /Ready to start|In progress|Waits on you/)
+  assert.match(status, /^p · paused · /)
+
+  const resumed = ds(cwd, 'program', 'resume', 'p')
+  assert.equal(resumed.code, 0, resumed.err)
+  assert.equal(file(open), before, 'resume gives back each state, owner and tail, byte for byte')
+  assert.match(resumed.out, /stays: O17 /, 'a paused tail written by hand stays and is named')
+  assert.doesNotMatch(resumed.out, /stays: O1[0-6]/)
+  assert.doesNotMatch(ds(cwd, 'program', 'resume', 'p').out, /resumed/, 'a second resume changes nothing')
+  assert.equal(file(open), before)
+
+  file(open, before.replace('- O12 wait H Ask the operator · answer on X', `- O12 wait H ${'x'.repeat(81)} · answer on X`))
+  const refused = ds(cwd, 'program', 'pause', 'p', 'late')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /O12/)
+  assert.match(file(open), /^- O11 now A Running work$/m, 'a refusal leaves no line paused')
+})
+
+test('program: a dossier held by a program pause names program resume', () => {
+  const cwd = repo()
+  const open = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(open, register('- O10 next A dossier 2026-11-14-feature\n- O11 next A Build part two · after O10'))
+  mapOf(ds(cwd, 'program', 'new', 'p', 'T').out, ['O10', 'O11'])
+  file(
+    join(cwd, '.scratchpad/dossier/2026-11-14-feature/DOSSIER.md'),
+    '# feature\n\nstate: build\nbranch: feature\nbase: main\npr: \nchecked: -\nrow: O10\n\n## Rows\n',
+  )
+  assert.equal(ds(cwd, 'program', 'pause', 'p', 'late').code, 0)
+  const handoff = ds(cwd, 'handoff', '--dossier', 'feature').out
+  assert.match(handoff, /^held: feature waits on its line O10 .*; resume: ds program resume p$/)
+  assert.doesNotMatch(handoff, /ds set/)
+  const guarded = ds(cwd, 'next', '--dossier', 'feature')
+  assert.equal(guarded.code, 3)
+  assert.match(guarded.err, /resumes it with: ds program resume p/)
+  assert.match(ds(cwd, 'new', 'again', '--adopt', 'O11').err, /O11 is paused by program p; run ds program resume p/)
+  assert.equal(ds(cwd, 'program', 'resume', 'p').code, 0)
+  assert.match(ds(cwd, 'handoff', '--dossier', 'feature').out, /^(?!held:)/)
+  file(open, file(open).replace(/^- O10 .*$/m, '- O10 wait A dossier 2026-11-14-feature · paused: by hand'))
+  assert.match(ds(cwd, 'handoff', '--dossier', 'feature').out, /resume: ds set O10 next --who A$/, 'a hand pause keeps the old hint')
+})
+
 test('program: add needs a brief with the result that marks it done', () => {
   const cwd = repo()
   const open = join(cwd, '.scratchpad/OPEN-WORK.md')

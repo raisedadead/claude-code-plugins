@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { defaultBase, globMatch } from '../engine/branch.ts'
 import { appendRow, type Check, checks, commits, header, lint, planHash, rows, section, setHeader, setRow, spanRows, template } from '../engine/plan.ts'
 import { formatRow, isPaused, needs, type Row, type State, STATES, scanRows, shapeErrors, type Who } from '../engine/rows.ts'
-import { CHECK_LANE, hasDossier, mapsNaming } from '../engine/program.ts'
+import { CHECK_LANE, hasDossier, mapsNaming, pausedBy, resumeHint } from '../engine/program.ts'
 import { git, lines, Refusal, run } from '../engine/sh.ts'
 import {
   borrowedHere,
@@ -76,7 +76,10 @@ function adoptable(root: string, id: string): Row {
   const owner = ledgerFiles(root).find((file) => file !== registerFile(root) && header(read(file)).row === id)
   if (owner) throw new Refusal(`dossier ${basename(dirname(owner))} already names ${id} in its row: field`)
   const only = 'only a next or wait line can start a dossier'
-  if (isPaused(line)) throw new Refusal(`${id} is paused; ${only}`)
+  if (isPaused(line)) {
+    const by = pausedBy(line.tail)
+    throw new Refusal(by ? `${id} is paused by program ${by.slug}; run ds program resume ${by.slug}, then start it` : `${id} is paused; ${only}`)
+  }
   if (line.state !== 'next' && line.state !== 'wait') throw new Refusal(`${id} is ${line.state}; ${only}`)
   if (line.who === 'H')
     throw new Refusal(
@@ -122,7 +125,7 @@ export function guard(cwd: string, dossier: Dossier): void {
   const line = holdOf(ledgerRoot(cwd), dossier)
   if (!line) return
   throw new Refusal(
-    `${dossier.slug} waits on the operator: its line ${line.id} is ${line.state}${line.tail ? ` (${line.tail})` : ''}. The operator resumes it with: ds set ${line.id} next --who A`,
+    `${dossier.slug} waits on the operator: its line ${line.id} is ${line.state}${line.tail ? ` (${line.tail})` : ''}. The operator resumes it with: ${resumeHint(line)}`,
     3,
   )
 }

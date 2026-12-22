@@ -1,13 +1,26 @@
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { appendRow, header, rows } from '../engine/plan.ts'
-import { addMapLine, CHECK_LANE, hasDossier, mapLines, page, programArchive, programFile, programs, RESULT, SLUG } from '../engine/program.ts'
-import { formatRow, isPaused, needs, type Row, waitsOnOperator, type Who } from '../engine/rows.ts'
+import {
+  addMapLine,
+  CHECK_LANE,
+  hasDossier,
+  mapLines,
+  page,
+  pausedBy,
+  pausedTail,
+  programArchive,
+  programFile,
+  programs,
+  RESULT,
+  SLUG,
+} from '../engine/program.ts'
+import { formatRow, isOpen, isPaused, needs, type Row, waitsOnOperator, type Who } from '../engine/rows.ts'
 import { Refusal } from '../engine/sh.ts'
 import { type Dossier, ledgerFiles, ledgerRoot, liveDossiers, now, read, readOr, REGISTER_HEAD, registerFile, takeId, write } from '../engine/store.ts'
 import { rowStates } from '../engine/triage.ts'
 import { statusOf } from './handoff.ts'
-import { type Args, checked, flag } from './plan.ts'
+import { type Args, checked, flag, setState } from './plan.ts'
 
 const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
@@ -157,6 +170,56 @@ export function cmdProgramAdd(cwd: string, args: Args): string {
   }
   write(path, addMapLine(text, { id: row.id, lane: flag(args, 'lane') ?? '', brief }))
   return formatRow(row)
+}
+
+function pageOf(cwd: string, slug: string): { root: string; ids: string[]; register: Row[] } {
+  const root = ledgerRoot(cwd)
+  const path = programFile(root, slug)
+  if (!SLUG.test(slug) || !existsSync(path)) throw new Refusal(`no program ${slug}; programs: ${programs(root).join(', ') || 'none'}`)
+  return { root, ids: mapLines(read(path)).map(({ id }) => id), register: rows(readOr(registerFile(root), REGISTER_HEAD)).rows }
+}
+
+function settle(moves: { row: Row; to: Row }[], verb: string): void {
+  const errors = moves.flatMap(({ row, to }) => {
+    try {
+      checked(to)
+      return []
+    } catch (error) {
+      return error instanceof Refusal ? [`${row.id}: ${error.message}`] : [String(error)]
+    }
+  })
+  if (errors.length) throw new Refusal(`nothing ${verb}; fix these lines first:\n${errors.join('\n')}`)
+}
+
+export function cmdProgramPause(cwd: string, args: Args): string {
+  const [slug = '', ...words] = args._
+  const reason = words.join(' ').trim()
+  if (!slug || !reason) throw new Refusal('usage: ds program pause <slug> "<reason>"', 2)
+  const { root, ids, register } = pageOf(cwd, slug)
+  const moves = register
+    .filter((row) => ids.includes(row.id) && isOpen(row))
+    .map((row) => ({ row, to: { ...row, state: 'wait' as const, tail: pausedTail(slug, reason, row) } }))
+  settle(moves, 'paused')
+  for (const { row, to } of moves) setState(root, row.id, to.state, to.tail)
+  return moves.length ? moves.map(({ row }) => `paused ${row.id} ${row.title}`).join('\n') : `nothing to pause: no open line on the map of ${slug}`
+}
+
+export function cmdProgramResume(cwd: string, args: Args): string {
+  const slug = args._[0] ?? ''
+  if (!slug || args._.length > 1) throw new Refusal('usage: ds program resume <slug>', 2)
+  const { root, ids, register } = pageOf(cwd, slug)
+  const held = register.filter((row) => ids.includes(row.id) && isPaused(row))
+  const mine = held.flatMap((row) => {
+    const by = pausedBy(row.tail)
+    return by?.slug === slug ? [{ row, to: { ...row, state: by.was.state, tail: by.was.tail } }] : []
+  })
+  settle(mine, 'resumed')
+  for (const { row, to } of mine) setState(root, row.id, to.state, to.tail, row.who)
+  const out = mine.map(({ row, to }) => `resumed ${row.id} ${to.state} ${row.who} ${row.title}`)
+  const stays = held
+    .filter((row) => !mine.some((m) => m.row.id === row.id))
+    .map((row) => `stays: ${row.id} ${row.title} · ${row.tail} (not paused by ds program pause ${slug}; resume it with ds set ${row.id} next --who A)`)
+  return [...out, ...stays].join('\n') || `nothing to resume: no line of ${slug} is paused`
 }
 
 export function cmdProgramClose(cwd: string, args: Args): string {

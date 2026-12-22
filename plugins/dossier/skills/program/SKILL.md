@@ -27,6 +27,7 @@ A program is the umbrella for a large change, like an epic: it outlines the doss
 4. One plan check of the page: in one message, spawn one `whetstone:plan-checker` agent with the page path and the goal. Rule on each finding in `rulings-<n>.md` beside the page, as `/dossier:plan` step 5 says.
 5. Start each dossier whose line is ready with `/dossier:plan`. Its step 1 runs `ds new <slug> --adopt O<N> --branch <branch>` for the mapped line, so the line keeps its ID and the lines that wait on it keep their tails.
 6. Plan a later layer only when its lines are ready. Do not plan the dossiers of a layer that still waits.
+   To stop a whole program for a while, run `ds program pause <slug> "<reason>"`: each open line becomes `wait` with a tail that holds the reason, its old state and its old tail, and the dossiers of those lines are held. `ds program resume <slug>` gives each line back its state and tail. The page itself holds no state.
 7. When `ds program status <slug>` shows every line done or dropped, close the program with `ds program close <slug> "<what it delivered>"`. It moves the page to `_programs/_archive/`.
 
 End each program turn with `ds program status <slug>`. Tell the operator what it shows in plain words: what is done, what runs, what waits on them, what is ready and what is blocked. Fix each line under "Fix the page" before the turn ends. A turn that started a dossier then ends as `${CLAUDE_PLUGIN_ROOT}/TURN.md` says.
