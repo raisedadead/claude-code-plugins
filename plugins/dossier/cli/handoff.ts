@@ -28,7 +28,7 @@ function planStep(cwd: string, dossier: Dossier, text: string): string {
   return 'next: /dossier:plan — the plan changed after its check: ds amend <notes file>'
 }
 
-function remoteOf(cwd: string, branch: string): string {
+export function remoteOf(cwd: string, branch: string): string {
   return gitTry(cwd, 'config', `branch.${branch}.remote`).out.trim() || 'origin'
 }
 
@@ -38,7 +38,7 @@ function ciLine(dossier: Dossier, sha: string): string | undefined {
     .pop()
 }
 
-function tipOf(cwd: string, branch: string): string | undefined {
+export function tipOf(cwd: string, branch: string): string | undefined {
   return revOf(cwd, `refs/heads/${branch}`) ?? revOf(cwd, `refs/remotes/${remoteOf(cwd, branch)}/${branch}`)
 }
 

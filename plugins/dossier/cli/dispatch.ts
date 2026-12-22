@@ -39,7 +39,11 @@ export const COMMANDS: Record<string, Command> = {
   'record review': { run: cmdRecordReview, usage: 'record review <findings>  log the verdict; a PASS sets state ship' },
   shape: { run: cmdShape, usage: 'shape  fold fixup! commits into the planned commits' },
   'ship-args': { run: cmdShipArgs, usage: 'ship-args  the worktree path, branch, base and PR title as JSON' },
-  close: { run: cmdClose, usage: 'close "<one line>"  close the dossier and move it to _archive' },
+  close: {
+    run: cmdClose,
+    usage:
+      'close [--drop] "<one line>"  close the dossier and move it to _archive; a plan with a planned commit needs a reviewer PASS (for the branch tip in the review record, or for a tip that is not visible here a record review PASS line in the worklog), and --drop closes it as dropped with the reason and no review',
+  },
   handoff: { run: cmdHandoff, usage: 'handoff  the next step for this dossier, one line per step' },
   turn: {
     run: cmdTurn,

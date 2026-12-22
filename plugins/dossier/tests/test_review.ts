@@ -73,6 +73,7 @@ test('pack review refuses a detached HEAD, whose REVIEWED line would name no bra
 test('record: a file with two REVIEWED lines takes the one final VERDICT, CHANGES when either repo has a major', () => {
   const cwd = repo()
   const path = planned(cwd)
+  sh(cwd, 'git switch -qc demo')
   const findings = join(dirname(path), 'reviewer-two.md')
   const reviewed = 'REVIEWED: /r1 feat main..abc1234\nREVIEWED: /r2 feat main..def5678\n'
   const review = (text: string) => (file(findings, text), ds(cwd, 'record', 'review', findings))
@@ -105,6 +106,40 @@ test('a PASS that names this worktree needs a commit with the tree of HEAD; CHAN
     assert.equal(review(`${lines}VERDICT: PASS\n`).code, 0)
     assert.match(file(path), /^state: ship$/m)
   }
+})
+
+test("record review refuses a PASS for a branch that is not the dossier's", () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const findings = join(dirname(path), 'review.md')
+  const worklog = join(dirname(path), 'worklog.md')
+  sh(cwd, 'git switch -qc other && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
+  const head = sh(cwd, 'git rev-parse HEAD')
+  const review = (text: string) => (file(findings, text), ds(cwd, 'record', 'review', findings))
+  const named = (branch: string) => `REVIEWED: ${cwd} ${branch} main..${head}\nVERDICT: PASS\n`
+  const refused = review(named('other'))
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /PASS is for other, not for demo/)
+  assert.match(file(path), /^state: plan$/m)
+  assert.doesNotMatch(existsSync(worklog) ? file(worklog) : '', /record review PASS/)
+  assert.equal(review('VERDICT: PASS\n').code, 1, 'no REVIEWED line: the current branch counts')
+  assert.equal(
+    review(`REVIEWED: ${dirname(cwd)} demo main..${head}\nVERDICT: PASS\n`).code,
+    1,
+    'a line of another worktree does not make the branch the dossier',
+  )
+  assert.equal(review(named('demo')).code, 0, 'the lines of this worktree name the dossier branch')
+  assert.match(file(path), /^state: ship$/m)
+  file(path, file(path).replace(/^state: ship$/m, 'state: plan'))
+  assert.equal(review(named('demo-lane-2')).code, 0, 'a lane of the dossier branch')
+  file(
+    path,
+    file(path)
+      .replace(/^branch: demo$/m, 'branch: fix/topic')
+      .replace(/^state: ship$/m, 'state: plan'),
+  )
+  assert.equal(review(named('fix/cc-abc123-topic')).code, 0, 'the name from before the ship rename')
+  assert.equal(review(named('fix/other-topic')).code, 1)
 })
 
 test('help lists every command and an unknown command fails', () => {

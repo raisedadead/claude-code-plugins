@@ -100,7 +100,8 @@ test('held dossier: a later line or a plain wait line holds it, and a now or nex
   ds(cwd, 'set', 'O100', 'wait', 'approve the plan first', '--who', 'H')
   assert.deepEqual(liveOf(cwd)[0]?.hold, { id: 'O100', state: 'wait', tail: 'approve the plan first' })
   assert.equal(liveOf(cwd)[0]?.next, undefined)
-  ds(cwd, 'set', 'O100', 'drop', 'stopped')
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(register, file(register).replace(/^- O100 .*$/m, '- O100 drop A dossier 2026-11-14-demo · stopped'))
   assert.deepEqual(liveOf(cwd)[0]?.hold, { id: 'O100', state: 'drop', tail: 'stopped' })
 })
 

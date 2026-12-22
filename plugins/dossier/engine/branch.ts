@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { git, gitTry, lines, Refusal } from './sh.ts'
+import { git, gitTry, lines, Refusal, run } from './sh.ts'
 
 export type Commit = { sha: string; subject: string; body: string }
 export type Review = {
@@ -33,6 +33,11 @@ export const sameBranch = (recorded: string, branch: string): boolean => recorde
 
 export function landedOn(cwd: string, sha: string, ref: string): boolean {
   return gitTry(cwd, 'merge-base', '--is-ancestor', sha, ref).code === 0
+}
+
+export function patchId(cwd: string, from: string, sha: string): string {
+  const done = run(['sh', '-c', 'git -C "$1" diff "$2..$3" | git -C "$1" patch-id --verbatim', 'sh', cwd, from, sha], cwd)
+  return done.code === 0 ? (done.out.trim().split(/\s/)[0] ?? '') : ''
 }
 
 export function commitsIn(cwd: string, range: string): Commit[] {

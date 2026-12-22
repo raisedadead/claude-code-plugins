@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'vitest'
 import { reviews, reviewsFile, worktreeOf } from '../engine/branch.ts'
-import { checkedPlan, ds, file, planned, repo, sh } from './kit.ts'
+import { checkedPlan, ds, file, planned, recordReview, repo, sh } from './kit.ts'
 
 const HOST_REFUSES = /^(report|summary|findings|analysis).*\.md$/i
 
@@ -122,6 +122,7 @@ test('close carries the notes of moved rows and refuses an archive name that is 
   const other = repo()
   const second = planned(other)
   file(second, file(path))
+  passedInWorklog(second)
   assert.equal(ds(other, 'close', 'stopped').code, 0)
   assert.match(file(join(other, '.scratchpad/OPEN-WORK.md')), /## Notes\n\n### O3\nAsk on Monday\./)
 })
@@ -199,6 +200,7 @@ test('close sets the dossier row to done in the register (I6)', () => {
   const cwd = repo()
   const path = planned(cwd)
   file(path, PLAN_NO_OPEN(file(path)).replace(/^state:/m, 'row: O100\nstate:'))
+  passedInWorklog(path)
   assert.match(file(join(cwd, '.scratchpad/OPEN-WORK.md')), /^- O100 next A dossier /m)
   const closed = ds(cwd, 'close', 'all built')
   assert.equal(closed.code, 0, closed.err)
@@ -209,8 +211,164 @@ test('close leaves the register alone for a dossier with no row key', () => {
   const cwd = repo()
   const path = planned(cwd)
   file(path, PLAN_NO_OPEN(file(path)))
+  passedInWorklog(path)
   assert.equal(ds(cwd, 'close', 'all built').code, 0)
   assert.match(file(join(cwd, '.scratchpad/OPEN-WORK.md')), /^- O100 next A dossier 2026-11-14-demo$/m)
+})
+
+function passedInWorklog(plan: string): void {
+  const log = join(dirname(plan), 'worklog.md')
+  file(log, `${existsSync(log) ? file(log).trimEnd() : '# Worklog: demo'}\n- 2026-11-15 09:00 record review PASS abc123 /tmp/findings.md\n`)
+}
+
+function branched(cwd: string): string {
+  const path = planned(cwd)
+  file(path, PLAN_NO_OPEN(file(path)).replace(/^state:/m, 'row: O100\nstate:'))
+  sh(cwd, 'git switch -q -c demo')
+  file(join(cwd, 'src/b.ts'), 'b\n')
+  sh(cwd, 'git add . && git commit -qm "feat(b): add the b module"')
+  return path
+}
+
+test('close --drop writes drop on the line and archives', () => {
+  const cwd = repo()
+  branched(cwd)
+  assert.equal(ds(cwd, 'close', '--drop').code, 2, 'a reason is needed')
+  const closed = ds(cwd, 'close', '--drop', 'not needed after all')
+  assert.equal(closed.code, 0, closed.err)
+  assert.match(file(join(cwd, '.scratchpad/OPEN-WORK.md')), /^- O100 drop A dossier 2026-11-14-demo · not needed after all$/m)
+  assert.ok(existsSync(join(cwd, '.scratchpad/dossier/_archive/2026-11-14-demo/DOSSIER.md')))
+})
+
+test('close refuses a branch with unreviewed commits and names --drop', () => {
+  const cwd = repo()
+  const path = branched(cwd)
+  const refused = ds(cwd, 'close', 'all built')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /no passing review for its tip.*ds close --drop/)
+  assert.match(file(join(cwd, '.scratchpad/OPEN-WORK.md')), /^- O100 next A dossier /m, 'a refusal writes nothing')
+  recordReview(cwd, 'PASS', { branch: 'other' })
+  assert.equal(ds(cwd, 'close', 'all built').code, 1, 'a PASS for another branch does not count')
+  recordReview(cwd, 'CHANGES')
+  assert.equal(ds(cwd, 'close', 'all built').code, 1, 'a CHANGES verdict does not count')
+  recordReview(cwd, 'PASS', { agent: 'whetstone:security-reviewer' })
+  assert.equal(ds(cwd, 'close', 'all built').code, 1, 'only a reviewer PASS counts')
+  recordReview(cwd, 'PASS')
+  assert.equal(ds(cwd, 'close', 'all built').code, 0)
+  assert.match(file(join(cwd, '.scratchpad/OPEN-WORK.md')), /^- O100 done A dossier 2026-11-14-demo · all built$/m)
+  assert.ok(path)
+})
+
+test('close keeps a line that is already dropped, and a plan with no commit row closes as before', () => {
+  const cwd = repo()
+  const path = branched(cwd)
+  recordReview(cwd, 'PASS')
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(register, file(register).replace(/^- O100 .*$/m, '- O100 drop A dossier 2026-11-14-demo · stopped'))
+  assert.equal(ds(cwd, 'close', 'all built').code, 0)
+  assert.match(file(register), /^- O100 drop A dossier 2026-11-14-demo · stopped$/m)
+  const other = repo()
+  const bare = planned(other)
+  file(bare, PLAN_NO_OPEN(file(bare)).replace(/\n## Commits[\s\S]*?(?=\n## )/, ''))
+  assert.equal(ds(other, 'close', 'all built').code, 0)
+  assert.ok(path)
+})
+
+test('close needs a review also when the tip is on the base', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  file(path, PLAN_NO_OPEN(file(path)).replace(/^state:/m, 'row: O100\nstate:'))
+  sh(cwd, 'git switch -q -c demo')
+  const refused = ds(cwd, 'close', 'x')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /no passing review for its tip/)
+  recordReview(cwd, 'PASS')
+  assert.equal(ds(cwd, 'close', 'x').code, 0)
+})
+
+test('close from the ledger refuses when the newest worklog review is CHANGES', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  file(path, PLAN_NO_OPEN(file(path)))
+  const log = join(dirname(path), 'worklog.md')
+  passedInWorklog(path)
+  file(log, `${file(log).trimEnd()}\n- 2026-11-15 10:00 record review CHANGES abc123 /tmp/findings.md\n`)
+  const refused = ds(cwd, 'close', 'x')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /no passing review in the worklog/)
+  file(log, `${file(log).trimEnd()}\n- 2026-11-15 11:00 record review PASS abc123 /tmp/findings.md\n`)
+  assert.equal(ds(cwd, 'close', 'x').code, 0, 'a newer PASS decides')
+})
+
+test('close finds the patch ID against the fetched base', () => {
+  const cwd = repo()
+  branched(cwd)
+  sh(
+    cwd,
+    'git switch -q main && echo m > m.txt && git add . && git commit -qm "chore: upstream" && git update-ref refs/remotes/origin/main HEAD && git reset -q --hard HEAD~1',
+  )
+  sh(cwd, 'git switch -q demo && git rebase -q origin/main')
+  const patch = sh(cwd, 'git diff origin/main..demo | git patch-id --verbatim').split(' ')[0] ?? ''
+  recordReview(cwd, 'PASS', { patch, tree: 'not-the-tree' })
+  assert.equal(ds(cwd, 'close', 'x').code, 0, 'local main is stale, origin/main is the base the review used')
+})
+
+test('close takes a review with the same patch ID after a rebase', () => {
+  const cwd = repo()
+  branched(cwd)
+  const patch = sh(cwd, 'git diff main..demo | git patch-id --verbatim').split(' ')[0] ?? ''
+  recordReview(cwd, 'PASS', { patch })
+  sh(cwd, 'git switch -q main && echo m > m.txt && git add . && git commit -qm "chore: move main" && git switch -q demo && git rebase -q main')
+  assert.equal(ds(cwd, 'close', 'x').code, 0, 'the tree changed, the patch ID and the base did not')
+  const other = repo()
+  branched(other)
+  recordReview(other, 'PASS', { patch: 'deadbeef', tree: 'not-the-tree' })
+  assert.equal(ds(other, 'close', 'x').code, 1, 'a different patch ID does not count')
+  const third = repo()
+  branched(third)
+  const old = sh(third, 'git diff main..demo | git patch-id --verbatim').split(' ')[0] ?? ''
+  recordReview(third, 'PASS', { patch: old, base: 'release', tree: 'not-the-tree' })
+  assert.equal(ds(third, 'close', 'x').code, 1, 'the same patch ID on another base does not count')
+})
+
+test('close from the ledger with the branch in another repo takes the worklog PASS', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  file(path, PLAN_NO_OPEN(file(path)))
+  const refused = ds(cwd, 'close', 'all built')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /no passing review in the worklog/)
+  ds(cwd, 'log', 'record review PASS in a note')
+  assert.equal(ds(cwd, 'close', 'all built').code, 1, 'a note that says so is not a review line')
+  passedInWorklog(path)
+  assert.equal(ds(cwd, 'close', 'all built').code, 0)
+})
+
+test('set refuses done or drop on the line of a live dossier', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  file(path, PLAN_NO_OPEN(file(path)).replace(/^state:/m, 'row: O100\nstate:'))
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const before = file(register)
+  for (const state of ['done', 'drop']) {
+    const refused = ds(cwd, 'set', 'O100', state, 'x')
+    assert.equal(refused.code, 1, state)
+    assert.match(refused.err, /live dossier demo.*ds close.*ds close --drop/, state)
+  }
+  assert.equal(file(register), before)
+  assert.equal(ds(cwd, 'set', 'O100', 'wait', 'paused: x').code, 0, 'a hold is still allowed')
+})
+
+test('done --cite refuses on the line of a live dossier', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  file(path, PLAN_NO_OPEN(file(path)).replace(/^state:/m, 'row: O100\nstate:'))
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const before = file(register)
+  const refused = ds(cwd, 'done', 'O100', '--cite', 'x')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /live dossier demo.*ds close --drop/)
+  assert.equal(file(register), before)
 })
 
 function PLAN_NO_OPEN(text: string): string {

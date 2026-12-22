@@ -9,7 +9,10 @@ import {
   fixupTarget,
   mergeBase,
   onRemote,
+  patchId,
   REVIEWER,
+  reviewedBy,
+  reviews,
   role,
   sameBranch,
   tree as treeOf,
@@ -37,6 +40,7 @@ import {
   write,
 } from '../engine/store.ts'
 import { render, triage, writeLaterView } from '../engine/triage.ts'
+import { remoteOf, tipOf } from './handoff.ts'
 import { type Args, checkedVerdict, dossierOf, findingsOf, flag, guard, lastPlanCheck, REVIEW_LABELS, runChecks, workOn } from './plan.ts'
 
 function optionalDossier(cwd: string, args: Args): Dossier | undefined {
@@ -108,8 +112,13 @@ export function cmdRecordReview(cwd: string, args: Args): string {
   const verdict = checkedVerdict(findings, REVIEW_LABELS)
   if (verdict === 'PASS') {
     const tree = gitTry(cwd, 'rev-parse', '--show-toplevel').out.trim()
-    const lines = [...findings.matchAll(/^REVIEWED: (\/.+) \S+ \S+\.\.(\S+)\s*$/gm)]
-    const shas = lines.filter(([, repo]) => existsSync(repo) && realpathSync(repo) === tree).map(([, , sha]) => sha)
+    const lines = [...findings.matchAll(/^REVIEWED: (\/.+) (\S+) \S+\.\.(\S+)\s*$/gm)]
+    const here = lines.filter(([, repo]) => existsSync(repo) && realpathSync(repo) === tree)
+    const shas = here.map(([, , , sha]) => sha)
+    const own = dossier ? header(read(dossier.file)).branch : undefined
+    const reviewed = here.length ? here.map(([, , branch]) => branch) : [currentBranch(cwd)]
+    const foreign = own ? reviewed.find((b) => !sameBranch(b, own) && !b.startsWith(`${own}-lane-`)) : undefined
+    if (foreign !== undefined) throw new Refusal(`the PASS is for ${foreign || 'a detached HEAD'}, not for ${own} or a lane of it`)
     const holds = (sha: string): boolean => /^[0-9a-f]{7,64}$/.test(sha) && gitTry(tree, 'rev-parse', '--verify', `${sha}^{tree}`).out.trim() === treeOf(tree)
     if (shas.length && !shas.some(holds)) throw new Refusal(`no REVIEWED: line of ${tree} has the tree of HEAD; run ds pack review and get a fresh review`)
   }
@@ -191,10 +200,44 @@ export function cmdShipArgs(cwd: string, args: Args): string {
   return JSON.stringify({ repo: worktreeOf(tree, head.branch ?? '') ?? tree, branch: head.branch, base: head.base, title: head.pr })
 }
 
+function needsReview(cwd: string, dossier: Dossier, text: string): void {
+  if (!commits(text).length) return
+  const head = header(text)
+  const branch = head.branch ?? ''
+  const base = head.base ?? 'main'
+  const tip = tipOf(cwd, branch)
+  const passed = tip
+    ? reviewedTip(cwd, branch, base, tip)
+    : /^- \S+ \S+ record review PASS /.test(
+        worklog(dossier)
+          .filter((l) => /^- \S+ \S+ record review (PASS|CHANGES) /.test(l))
+          .pop() ?? '',
+      )
+  if (!passed)
+    throw new Refusal(
+      `${branch} has no passing review ${tip ? 'for its tip' : 'in the worklog'}: run ds pack review and get a fresh review, or close it as dropped with ds close --drop "<reason>"`,
+    )
+}
+
+function reviewedTip(cwd: string, branch: string, base: string, tip: string): boolean {
+  const tree = git(cwd, 'rev-parse', `${tip}^{tree}`)
+  const fetched = gitTry(cwd, 'merge-base', `refs/remotes/${remoteOf(cwd, branch)}/${base}`, tip)
+  const from = (fetched.code === 0 ? fetched : gitTry(cwd, 'merge-base', base, tip)).out.trim()
+  const patch = from ? patchId(cwd, from, tip) : ''
+  return reviews(cwd).some(
+    (r) =>
+      sameBranch(r.branch, branch) &&
+      r.verdict === 'PASS' &&
+      reviewedBy(r, REVIEWER) &&
+      (r.tree === tree || (patch !== '' && r.patch === patch && r.base === base)),
+  )
+}
+
 export function cmdClose(cwd: string, args: Args): string {
   const dossier = dossierOf(cwd, args)
+  const dropping = args.flags.drop === true
   const line = args._.join(' ').trim()
-  if (!line) throw new Refusal('usage: ds close "<one line>"', 2)
+  if (!line) throw new Refusal(`usage: ds close ${dropping ? '--drop "<reason>"' : '"<one line>"'}`, 2)
   const root = ledgerRoot(cwd)
   let text = read(dossier.file)
   const all = rows(text).rows
@@ -202,13 +245,15 @@ export function cmdClose(cwd: string, args: Args): string {
   if (open.length) throw new Refusal(`open rows; finish, defer or drop them first:\n${open.map(formatRow).join('\n')}`)
   const target = join(dossierHome(root), '_archive', dossier.name)
   if (existsSync(target)) throw new Refusal(`${target} already exists`)
+  if (!dropping) needsReview(cwd, dossier, text)
   const carry = all.filter((r) => r.state === 'wait' || r.state === 'later')
   const own = header(text).row
   const registerText = readOr(registerFile(root), REGISTER_HEAD)
   const ownRow = own ? rows(registerText).rows.find((r) => r.id === own) : undefined
   if (carry.length || ownRow) {
     let register = registerText
-    if (ownRow) register = setRow(register, ownRow, formatRow({ ...ownRow, state: 'done', tail: line }))
+    const kept = ownRow?.state === 'drop' && !dropping
+    if (ownRow && !kept) register = setRow(register, ownRow, formatRow({ ...ownRow, state: dropping ? 'drop' : 'done', tail: line }))
     const body = section(register, 'Rows')
     if (carry.length) register = replaceSection(register, 'Rows', [body, ...carry.map(formatRow)].filter(Boolean).join('\n'))
     const notes = section(text, 'Notes').split(/^(?=### )/m)
