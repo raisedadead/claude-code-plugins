@@ -80,7 +80,7 @@ Give each plugin skill the first bucket that fits:
 | missed by model | not-used sessions read, and any outcome worse | rewrite the description; add a should / should-not eval case |
 | not needed | more opportunity sessions skipped the skill than used it, and every outcome read is as good | cut the `SKILL.md` once the operator confirms; a script another skill or `bin/` calls stays |
 | used | Skill calls or typed commands in the window | none |
-| used via script | its script ran (`script` column); `tdd-cycle` calls `flake-runner`, so this shows the script is used, not that the skill is read | none |
+| used via script | its script ran (`script` column); a session can call a script directly, so this shows the script is used, not that the skill is read | none |
 | human missed | the operator did the step by hand where the skill fits | add a hand-off line where the need shows |
 | unclassified | no detector, or a detector too loose to read | none; name a better detector |
 
