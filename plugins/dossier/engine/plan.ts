@@ -22,6 +22,7 @@ export function template(slug: string, branch: string, base: string, id: string,
     `branch: ${branch}`,
     `base: ${base}`,
     'pr: ',
+    'check: ',
     'checked: -',
     `row: ${id}`,
     '',
@@ -199,7 +200,11 @@ export function planHash(text: string): string {
   return hash.digest('hex').slice(0, 12)
 }
 
-export const needsPlanCheck = (text: string): boolean => commits(text).length >= 2 || rows(text).rows.some((r) => r.who === 'H' && isOpen(r))
+export function needsPlanCheck(text: string): boolean {
+  const { check } = header(text)
+  const risk = check === undefined ? commits(text).length >= 2 : !check.startsWith('no - ')
+  return risk || rows(text).rows.some((r) => r.who === 'H' && isOpen(r))
+}
 
 export const needsCutPass = (text: string): boolean => commits(text).length >= 3
 
@@ -225,6 +230,7 @@ export function lint(text: string): string[] {
   const head = header(text)
   for (const key of ['state', 'branch', 'base']) if (!head[key]) errors.push(`header: ${key} is empty`)
   if (!/^O\d+$/.test(head.row ?? '')) errors.push('header: row')
+  if (head.check !== undefined && !/^(yes|no) - \S/.test(head.check)) errors.push('header: check is not "yes - <reason>" or "no - <reason>"')
   if (head.pr) errors.push(...subjectErrors(head.pr).map((e) => `PR title: ${e}`))
   else errors.push('header: pr (the PR title) is empty')
   for (const name of SECTIONS) if (!sectionRange(text, name)) errors.push(`section ## ${name} is missing`)

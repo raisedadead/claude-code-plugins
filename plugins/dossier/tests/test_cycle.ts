@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
-import { checkedPlan, ds, file, planned, recordReview, repo, sh } from './kit.ts'
+import { checkedPlan, ds, file, PLAN, planned, recordReview, repo, sh } from './kit.ts'
 
 const small = (text: string): string =>
   text
@@ -48,6 +48,44 @@ test('a one-commit plan with no open operator row is ready from its green baseli
   ds(recorded, 'check', '--baseline')
   assert.match(ds(recorded, 'next').err, NOT_READY, 'a recorded plan check keeps the checked path')
   assert.match(ds(recorded, 'handoff').out, /rule on each finding/)
+})
+
+const check = (text: string, value: string): string => text.replace(/^checked: -$/m, `checked: -\ncheck: ${value}`)
+const PLAN_CHECK = 'next: /dossier:plan — ds pack plan and the plan check'
+
+test('the check line decides on the plan check, and an open operator row always asks for it', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const two = file(path).replace('- O3 wait H Approve the PR\n', '')
+  file(path, check(small(two), 'yes - it drops a table'))
+  ds(cwd, 'check', '--baseline')
+  assert.equal(ds(cwd, 'handoff').out, PLAN_CHECK, 'one commit with a risk')
+  file(path, check(two, 'no - each step can be undone'))
+  ds(cwd, 'check', '--baseline')
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build', 'two commits with no risk')
+  file(path, check(two, 'no - each step can be undone').replace('- O2 next A', '- O3 wait H Approve the PR\n- O2 next A'))
+  assert.equal(ds(cwd, 'handoff').out, PLAN_CHECK, 'an operator row')
+  file(path, two)
+  assert.equal(ds(cwd, 'handoff').out, PLAN_CHECK, 'two commits and no check line: the rule of before')
+  file(path, check(two, 'no - each step can be undone'))
+  assert.equal(ds(cwd, 'anchors').code, 0)
+})
+
+test('lint wants a reason on a check line, and takes a plan with no such line', () => {
+  const cwd = repo()
+  const path = ds(cwd, 'new', 'demo').out
+  assert.match(ds(cwd, 'lint').err, /header: check /, 'a new plan holds an empty check line')
+  const plan = PLAN.replace('row: O100', 'row: O1')
+  for (const value of ['', 'maybe', 'yes', 'no', 'no -', 'no because it is small', 'yes: it drops a table']) {
+    file(path, check(plan, value))
+    assert.match(ds(cwd, 'lint').err, /LINT: 1 problems\nheader: check .*"yes - <reason>" or "no - <reason>"/, value)
+  }
+  for (const value of ['yes - it drops a table', 'no - each step can be undone']) {
+    file(path, check(plan, value))
+    assert.equal(ds(cwd, 'lint').code, 0, value)
+  }
+  file(path, plan)
+  assert.equal(ds(cwd, 'lint').code, 0, 'a plan from before the check line')
 })
 
 test('next and mission refuse a plan that is not ready', () => {

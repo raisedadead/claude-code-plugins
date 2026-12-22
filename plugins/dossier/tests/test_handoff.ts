@@ -119,7 +119,7 @@ test('a plan names what it still needs before the build', () => {
   assert.match(ds(cwd, 'handoff').out, /^next: \/dossier:plan — ds lint has \d+ problems$/)
 })
 
-function threeCommits(cwd: string): void {
+function writeThree(cwd: string): string {
   const path = planned(cwd)
   file(
     path,
@@ -128,6 +128,11 @@ function threeCommits(cwd: string): void {
       .replace('| a-kept |', '| d-exists | `test -f src/d.ts` | exit 0 | no | O4 |\n| a-kept |')
       .replace('- O3 wait H', '- O4 next A Add the d module\n- O3 wait H'),
   )
+  return path
+}
+
+function threeCommits(cwd: string): void {
+  const path = writeThree(cwd)
   const findings = join(dirname(path), 'plan-check.md')
   file(findings, 'fine\nVERDICT: PASS\n')
   for (const step of [
@@ -172,6 +177,27 @@ test('handoff asks for the subtraction cuts only on a plan of three or more comm
   assert.equal(ds(big, 'handoff').out, 'operator: pick the subtraction cuts; then ds log "subtract: ..."', 'three commits')
   subtracted(big)
   assert.equal(ds(big, 'handoff').out, 'operator: O3 Approve the PR\nnext: /dossier:build')
+})
+
+test('three commits with no plan check: the cuts are asked for once, and a taken cut needs no amend', () => {
+  const cwd = repo()
+  const path = writeThree(cwd)
+  file(path, file(path).replace('- O3 wait H Approve the PR\n', '').replace('checked: -', 'checked: -\ncheck: no - each step can be undone'))
+  ds(cwd, 'check', '--baseline')
+  assert.match(ds(cwd, 'handoff').out, /subtraction cuts/)
+  assert.equal(ds(cwd, 'pack', 'plan').code, 0)
+  file(
+    path,
+    file(path)
+      .replace('| feat(d): add the d module | O4 | src/d.ts |\n', '')
+      .replace('| d-exists | `test -f src/d.ts` | exit 0 | no | O4 |\n', '')
+      .replace('- O4 next A Add the d module\n', ''),
+  )
+  ds(cwd, 'log', 'subtract: SUBTRACT: 1 CUTS; took 1')
+  assert.equal(ds(cwd, 'lint').code, 0)
+  ds(cwd, 'check', '--baseline')
+  assert.equal(ds(cwd, 'handoff').out, 'next: /dossier:build')
+  assert.equal(ds(cwd, 'anchors').code, 0)
 })
 
 test('the subtraction gate holds only while the dossier is in plan', () => {
