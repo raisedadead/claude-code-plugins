@@ -38,12 +38,12 @@ test('triage lists waiting rows, due and broken deferred rows, and live dossiers
 test('triage flags a row in progress with no recent worklog line, and a plan changed after its check', () => {
   const cwd = repo()
   const path = planned(cwd)
-  ds(cwd, 'set', 'O1', 'now')
-  assert.doesNotMatch(ds(cwd, 'triage').out, /In progress/)
-  process.env.DS_TODAY = '2026-11-20'
-  assert.match(ds(cwd, 'triage').out, /In progress with no recent work:\n- O1 Add the b module \(demo; no worklog line since 2026-11-14\)/)
-  process.env.DS_TODAY = '2026-11-14'
   file(path, file(path).replace('state: plan', 'state: build'))
+  assert.equal(ds(cwd, 'set', 'O1', 'now').code, 0)
+  assert.doesNotMatch(ds(cwd, 'triage').out, /no recent work/)
+  process.env.DS_TODAY = '2026-11-20'
+  assert.match(ds(cwd, 'triage').out, /Now, with no recent work:\n- O1 Add the b module \(demo; no worklog line since 2026-11-14\)/)
+  process.env.DS_TODAY = '2026-11-14'
   assert.match(ds(cwd, 'triage').out, /the plan changed since its check/)
 })
 
@@ -92,8 +92,8 @@ const liveOf = (cwd: string): Held[] => JSON.parse(ds(cwd, 'triage', '--json').o
 
 test('held dossier: a paused own line holds it, keeps its stage, and takes its rows out of the lists', () => {
   const cwd = repo()
-  planned(cwd)
-  ds(cwd, 'set', 'O1', 'now')
+  const path = planned(cwd)
+  file(path, file(path).replace('- O1 next A', '- O1 now A'))
   ds(cwd, 'set', 'O2', 'wait', 'after O1', '--who', 'H')
   ds(cwd, 'set', 'O100', 'wait', 'paused: after the release', '--who', 'H')
   process.env.DS_TODAY = '2026-11-20'

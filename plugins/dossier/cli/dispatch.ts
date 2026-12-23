@@ -1,6 +1,6 @@
 import { Refusal } from '../engine/sh.ts'
 import { cmdAnchors, cmdDone, cmdIntegrate, cmdLanes, cmdMission, cmdNext, cmdVerify } from './build.ts'
-import { cmdCi, cmdHandoff, cmdRows, cmdStatus, cmdTurn } from './handoff.ts'
+import { cmdCi, cmdHandoff, cmdRows, cmdStage, cmdStatus, cmdTurn } from './handoff.ts'
 import { type Args, cmdAdd, cmdAmend, cmdCheck, cmdLint, cmdLog, cmdNew, cmdPackPlan, cmdPath, cmdPin, cmdRecordPlan, cmdSet, cmdTriage } from './plan.ts'
 import { cmdProgramAdd, cmdProgramClose, cmdProgramNew, cmdProgramPause, cmdProgramResume, cmdProgramStatus } from './program.ts'
 import { cmdClose, cmdPackReview, cmdRecordReview, cmdShape, cmdShipArgs } from './ship.ts'
@@ -53,6 +53,11 @@ export const COMMANDS: Record<string, Command> = {
     run: cmdTurn,
     usage: 'turn  the handoff lines, then turn: go or turn: stop, then one card: line per Do card step; writes nothing',
   },
+  stage: {
+    run: cmdStage,
+    usage:
+      'stage [<branch>]  one line of JSON, {slug, state, held, next}, of the live dossier of the branch (default: of this work tree) or of its lane, also from the ledger of another repo, or {} with none (exit 1: a ledger cannot be read); writes nothing',
+  },
   status: {
     run: cmdStatus,
     usage:
@@ -84,7 +89,7 @@ export const COMMANDS: Record<string, Command> = {
   'program status': {
     run: cmdProgramStatus,
     usage:
-      'program status [<slug>] [--json]  each part of the program by group: done, dropped, in progress, waits on you, next, waiting, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }, and with a slug also lines: [{ id, state?, who?, title?, tail?, lane, brief, group, slug?, name? }]; writes nothing',
+      'program status [<slug>] [--json]  each part of the program by group: done, dropped, now, waits on you, next, waiting, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }, and with a slug also lines: [{ id, state?, who?, title?, tail?, lane, brief, group, slug?, name? }]; writes nothing',
   },
   'program pause': {
     run: cmdProgramPause,

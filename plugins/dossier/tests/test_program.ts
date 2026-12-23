@@ -75,7 +75,7 @@ Done (1)
 Dropped (1)
 - O11 Old idea · replaced by a new plan
 
-In progress (2)
+Now (2)
 - O12 dossier 2026-11-14-feature · build · 1/3 · next O51
 - O20 Hand work
 
@@ -196,7 +196,7 @@ test('program status with a slug prints each line as JSON', () => {
       tail: '',
       lane: 'B',
       brief: '',
-      group: 'In progress',
+      group: 'Now',
       slug: 'feature',
       name: '2026-11-14-feature',
     },
@@ -273,7 +273,7 @@ test('program: a paused dossier line shows Paused', () => {
   mapOf(ds(cwd, 'program', 'new', 'p', 'T').out, ['O10', 'O11'])
   const text = ds(cwd, 'program', 'status', 'p').out
   assert.match(text, /Paused \(1\)\n- O10 dossier 2026-11-14-feature · paused: vacation/)
-  assert.match(text, /In progress \(1\)\n- O11 dossier 2026-11-14-other/)
+  assert.match(text, /Now \(1\)\n- O11 dossier 2026-11-14-other/)
   assert.doesNotMatch(text.split('Paused')[0] ?? '', /O10/)
 })
 
@@ -362,7 +362,7 @@ test('adopt keeps the line title as the plan heading and program status shows it
   assert.equal(adopted.code, 0, adopted.err)
   assert.match(file(adopted.out), /^# Build the core\n/)
   assert.match(file(open), /^- O10 next A dossier 2026-11-14-core$/m, 'the register line stays')
-  assert.match(ds(cwd, 'program', 'status', 'p').out, /In progress \(1\)\n- O10 Build the core · plan/)
+  assert.match(ds(cwd, 'program', 'status', 'p').out, /Now \(1\)\n- O10 Build the core · plan/)
   assert.match(file(ds(cwd, 'new', 'plain').out), /^# plain\n/, 'a dossier with no adopted line keeps the slug')
 })
 
@@ -475,7 +475,7 @@ test('program: pause marks each open line paused and resume gives each its state
   assert.match(text, /^- O16 wait H Give the go · paused: the vendor is late \(program p; was next · after O10\)$/m)
   const status = ds(cwd, 'program', 'status', 'p').out
   assert.match(status, /Paused \(\d\)/)
-  assert.doesNotMatch(status, /Next \(|In progress|Waits on you/)
+  assert.doesNotMatch(status, /Next \(|Now \(|Waits on you/)
   assert.match(status, /^p · paused · /)
 
   const resumed = ds(cwd, 'program', 'resume', 'p')

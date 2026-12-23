@@ -63,7 +63,7 @@ test('setRow: set changes the row line, not an ID-led line in another section', 
   const path = planned(cwd)
   const edge = '- O1 passes because b exists → O1'
   const copy = '- O2 done A Old copy · abc'
-  file(path, file(path).replace('- b exists already → b-exists', `- b exists already → b-exists\n${edge}\n${copy}`))
+  file(path, file(path).replace('- b exists already → b-exists', `- b exists already → b-exists\n${edge}\n${copy}`).replace('state: plan', 'state: build'))
   assert.equal(ds(cwd, 'set', 'O1', 'now').code, 0)
   assert.equal(ds(cwd, 'set', 'O2', 'now').code, 0)
   const plan = file(path)

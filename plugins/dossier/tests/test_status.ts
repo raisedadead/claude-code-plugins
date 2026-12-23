@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'vitest'
@@ -244,6 +244,33 @@ test('a garbage pin, a deleted repo and an unreadable dossier are skipped, never
   assert.match(ds(other, 'status').out, /^demo · plan/)
   assert.equal(ds(other, 'triage').code, 0)
   assert.match(ds(other, 'triage').out, /Live dossiers:\n- demo: plan;/)
+})
+
+test('close moves the pin of the session to the dossier it worked on last, else removes it', () => {
+  const cwd = repo()
+  planned(cwd)
+  const pinFile = join(process.env.DS_STATE_DIR ?? '', 'sessions', 's-close')
+  const own = (slug: string, at: string): string => {
+    process.env.DS_NOW = at
+    return ds(cwd, 'new', slug).out
+  }
+  process.env.CLAUDE_CODE_SESSION_ID = 's-close'
+  const older = own('older', '2026-11-15 00:00')
+  own('newer', '2026-11-16 00:00')
+  const held = own('held', '2026-11-17 00:00')
+  const heldLine = /^row: (O\d+)$/m.exec(file(held))?.[1] ?? ''
+  assert.equal(ds(cwd, 'set', heldLine, 'wait', 'paused: later').code, 0)
+  file(join(dirname(older), 'worklog.md'), '# Worklog: older\n\n- 2026-11-18 00:00 note latest\n')
+  own('done-with', '2026-11-19 00:00')
+  assert.equal(ds(cwd, 'close', '--dossier', 'done-with', '--drop', 'no').code, 0)
+  assert.equal(used(cwd, 's-close'), 'older', 'the newest worklog line wins, and a held dossier does not count')
+  assert.equal(ds(cwd, 'close', '--dossier', 'newer', '--drop', 'no').code, 0)
+  assert.equal(used(cwd, 's-close'), 'older', 'closing another dossier moves no pin')
+  assert.equal(ds(cwd, 'close', '--dossier', 'older', '--drop', 'no').code, 0)
+  assert.equal(used(cwd, 's-close'), '')
+  assert.equal(existsSync(pinFile), false, 'demo never saw this session, and held is held')
+  delete process.env.CLAUDE_CODE_SESSION_ID
+  process.env.DS_NOW = '2026-11-14 00:00'
 })
 
 test('a borrowed row names its repo in where', () => {

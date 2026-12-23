@@ -1,11 +1,29 @@
+import { realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { commitsIn, fixupTarget, landedOn, missingReview, remoteOf, REVIEWER, sameBranch } from '../engine/branch.ts'
+import { commitsIn, fixupTarget, landedOn, missingReview, remoteOf, REVIEWER } from '../engine/branch.ts'
 import { header, lint, needsCutPass, noteOf, planHash, planReady, rows } from '../engine/plan.ts'
 import { resumeHint } from '../engine/program.ts'
 import { ready, type State, waitsOnOperator } from '../engine/rows.ts'
 import { firstReady, queueOf, rowStates, stuckCause } from '../engine/triage.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
-import { borrowedHere, currentBranch, type Dossier, holdOf, ledgerRoot, liveDossiers, log, pinOf, read, workTree, worklog } from '../engine/store.ts'
+import {
+  borrowedForBranch,
+  borrowedHere,
+  claimsBranch,
+  currentBranch,
+  type Dossier,
+  holdOf,
+  ledgerRoot,
+  liveDossiers,
+  log,
+  pinOf,
+  read,
+  renamedByShip,
+  requireReadableLedger,
+  workTree,
+  worklog,
+} from '../engine/store.ts'
+import { sessionId } from '../engine/session.ts'
 import { type Args, checkedText, dossierOf, flag, lastPlanCheck, rowsOf, scopeMoved, workOn } from './plan.ts'
 
 const GREEN = new Set(['success', 'skipped', 'neutral'])
@@ -67,15 +85,20 @@ function shipStep(cwd: string, dossier: Dossier, head: Record<string, string>, o
 
 export function cmdHandoff(cwd: string, args: Args): string {
   const dossier = dossierOf(cwd, args)
-  const hold = holdOf(ledgerRoot(cwd), dossier)
+  return handoffOf(cwd, ledgerRoot(cwd), dossier)
+}
+
+function handoffOf(cwd: string, root: string, dossier: Dossier): string {
+  const hold = holdOf(root, dossier)
   if (hold) return `held: ${dossier.slug} waits on its line ${hold.id} (${hold.state}${hold.tail ? `: ${hold.tail}` : ''}); resume: ${resumeHint(hold)}`
   const text = read(dossier.file)
-  const head = header(text)
-  if (!planReady(text, worklog(dossier))) return planStep(cwd, dossier, text)
+  const recorded = header(text)
+  const head: Record<string, string> = { ...recorded, branch: renamedByShip(cwd, recorded.branch ?? '') ?? recorded.branch ?? '' }
+  if (!planReady(text, worklog(dossier))) return planStep(root, dossier, text)
   if (head.state === 'plan' && needsCutPass(text) && !worklog(dossier).some((line) => line.includes(' subtract: ')))
     return 'next: /dossier:plan — rule on the subtraction cuts, then ds log "subtract: ..."'
   const all = rowsOf(dossier)
-  const states = rowStates(ledgerRoot(cwd))
+  const states = rowStates(root)
   const { next, waiting, blocked } = queueOf(all, states)
   const out = waiting.map((r) => `operator: ${r.id} ${r.title}${r.state === 'wait' && r.tail ? ` · ${r.tail}` : ''}`)
   const open = (r: (typeof all)[number]) => r.state === 'now' || r.state === 'next'
@@ -125,12 +148,41 @@ export function cmdStatus(cwd: string, _args: Args): string {
   const states = rowStates(root)
   const line = (d: Dossier): string => statusOf(root, d, states)
   const branch = currentBranch(cwd)
-  const own = live.filter((d) => {
-    const name = header(read(d.file)).branch
-    return name && (sameBranch(name, branch) || branch.startsWith(`${name}-lane-`))
-  })
+  const own = live.filter((d) => claimsBranch(d, branch))
   const borrowed = borrowedHere(cwd).map((b) => statusOf(b.root, b.dossier, rowStates(b.root)))
   return [...(own.length === 1 ? own : live).map(line), ...borrowed].join('\n')
+}
+
+function stageOf(cwd: string, root: string, branch: string): object {
+  if (!branch) return {}
+  requireReadableLedger(root)
+  const own = liveDossiers(root)
+    .filter((d) => claimsBranch(d, branch))
+    .map((dossier) => ({ root, dossier }))
+  const found = own.length ? own : borrowedForBranch(cwd, branch)
+  const pin = pinOf(sessionId(process.env))
+  const hit = found.find((f) => realpathSync(f.dossier.dir) === pin) ?? found.at(-1)
+  if (!hit) return {}
+  return {
+    slug: hit.dossier.slug,
+    state: header(read(hit.dossier.file)).state ?? '?',
+    held: Boolean(holdOf(hit.root, hit.dossier)),
+    next:
+      handoffOf(cwd, hit.root, hit.dossier)
+        .split('\n')
+        .find((line) => line.startsWith('next: ')) ?? '',
+  }
+}
+
+export function cmdStage(cwd: string, args: Args): string {
+  const tree = workTree(cwd)
+  const root = ledgerRoot(cwd)
+  try {
+    return JSON.stringify(stageOf(cwd, root, args._[0] ?? currentBranch(tree)))
+  } catch (error) {
+    if (error instanceof Refusal) throw error
+    throw new Refusal(`cannot read the ledger: ${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 function rowsEntry(root: string, dossier: Dossier, states: ReadonlyMap<string, State>, pin: string | undefined): object {

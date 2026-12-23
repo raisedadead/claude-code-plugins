@@ -5,18 +5,13 @@ import { formatRow } from '../engine/rows.ts'
 import { queueOf, rowStates } from '../engine/triage.ts'
 import { git, gitTry, Refusal } from '../engine/sh.ts'
 import { currentBranch, type Dossier, ledgerRoot, log, read, workTree, worklog, write } from '../engine/store.ts'
-import { type Args, closeByHand, dossierOf, guard, rowsOf, runChecks, setState, startLine, workOn } from './plan.ts'
+import { type Args, closeByHand, dossierOf, guard, mustBeStarted, rowsOf, runChecks, setState, startLine, workOn } from './plan.ts'
 
 function mustBeReady(dossier: Dossier): void {
   if (!planReady(read(dossier.file), worklog(dossier)))
     throw new Refusal(
       'the plan is not ready for its current text: it has no passing plan check, or no green baseline; run /dossier:plan, whose next step ds handoff names',
     )
-}
-
-function mustBeStarted(dossier: Dossier): void {
-  const head = header(read(dossier.file))
-  if (head.state === 'plan') throw new Refusal(`the build is not started: run ds anchors in the worktree of ${head.branch ?? ''}`)
 }
 
 function plannedFor(dossier: Dossier, id: string): Planned {

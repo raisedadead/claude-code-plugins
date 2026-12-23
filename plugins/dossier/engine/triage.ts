@@ -189,7 +189,7 @@ export function render(view: Triage): string {
   group('Yours, waiting for other tasks', view.blocked)
   group('Paused', view.paused)
   group('Later, now due', view.due)
-  group('In progress with no recent work', view.stale)
+  group('Now, with no recent work', view.stale)
   group('Out of shape', view.shape)
   if (view.live.length) {
     out.push('Live dossiers:')

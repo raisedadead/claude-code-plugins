@@ -35,7 +35,7 @@ import { rowStates } from '../engine/triage.ts'
 import { statusOf } from './handoff.ts'
 import { type Args, checked, flag, setState } from './plan.ts'
 
-const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Next', 'Waiting', 'Paused', 'Later', 'Fix the page'] as const
+const GROUPS = ['Done', 'Dropped', 'Now', 'Waits on you', 'Next', 'Waiting', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
 type Line = { id: string; state?: State; who?: Who; title?: string; tail?: string; lane: string; brief: string; group: Group; slug?: string; name?: string }
 type View = {
@@ -98,9 +98,9 @@ function view(root: string, slug: string): View {
     else if (row.state === 'later') put('Later', item(row.tail), shown)
     else if (!after) put('Fix the page', item(`its tail is not after O<N>, O<M>: ${row.tail}`), shown)
     else if (isPaused(row)) put('Paused', item(row.tail), shown)
-    else if (dossier) put('In progress', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')), shown)
+    else if (dossier) put('Now', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')), shown)
     else if (open.length) put('Waiting', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`), shown)
-    else if (row.state === 'now') put('In progress', item(), shown)
+    else if (row.state === 'now') put('Now', item(), shown)
     else if (waitsOnOperator(row, states)) put('Waits on you', item(), shown)
     else {
       put('Next', item(row.who === 'A' && line.lane !== CHECK_LANE ? `start: /dossier:plan, ds new <slug> --adopt ${row.id}` : ''), shown)
@@ -110,7 +110,7 @@ function view(root: string, slug: string): View {
   const count = (name: Group): number => groups.get(name)?.length ?? 0
   const total = lines.length - count('Dropped')
   const ended = count('Done') + count('Dropped')
-  const idle = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Next') === 0
+  const idle = count('Paused') > 0 && count('Now') + count('Waits on you') + count('Next') === 0
   const state = lines.length > 0 && ended === lines.length ? 'finished' : idle ? 'paused' : 'active'
   const finished = listed.filter(({ group }) => group === 'Done')
   const kind = ({ lane, who }: Line): string => (lane === CHECK_LANE ? 'check' : who === 'H' ? 'step of yours' : 'dossier')

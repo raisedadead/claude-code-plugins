@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { sameBranch, shippedName } from './branch.ts'
@@ -116,6 +116,18 @@ export function pinSession(dossier: Dossier): void {
   if (!sessionsOf(dossier).includes(id)) appendFileSync(sessionsFile(dossier), `${id}\n`)
 }
 
+export function moveClosedPin(root: string, closed: string): void {
+  const id = sessionId(process.env)
+  if (pinOf(id) !== closed) return
+  const lastLine = (dossier: Dossier): string => worklog(dossier).at(-1)?.slice(2, 18) ?? ''
+  const next = liveDossiers(root)
+    .filter((d) => sessionsOf(d).includes(id) && !holdOf(root, d))
+    .sort((a, b) => lastLine(a).localeCompare(lastLine(b)))
+    .at(-1)
+  if (next) pinSession(next)
+  else rmSync(pinFile(id), { force: true })
+}
+
 export function carryPin(from: string, to: string): string | undefined {
   for (const id of [from, to]) if (!SESSION_ID.test(id)) throw new Refusal(`not a session id: ${id}`, 2)
   const dir = pinOf(from)
@@ -162,11 +174,40 @@ export function keptDossiers(root: string): Kept[] {
 
 export type Borrowed = { root: string; dossier: Dossier }
 
+function unlessAbsent<T>(absent: readonly string[], probe: () => T): T | undefined {
+  try {
+    return probe()
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && absent.includes(String(error.code))) return undefined
+    throw error
+  }
+}
+
+export function requireReadableLedger(root: string, absent: readonly string[] = ['ENOENT']): void {
+  const readIfThere = (path: string) => unlessAbsent(absent, () => read(path))
+  const home = dossierHome(root)
+  for (const entry of unlessAbsent(absent, () => readdirSync(home, { withFileTypes: true })) ?? [])
+    if (entry.isDirectory() && DATE.test(entry.name)) readIfThere(join(home, entry.name, 'DOSSIER.md'))
+  readIfThere(registerFile(root))
+}
+
+function localBranches(cwd: string): string[] {
+  const held = gitTry(cwd, 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
+  return held.code === 0 ? held.out.split('\n').filter(Boolean) : []
+}
+
+export function claimsBranch(dossier: Dossier, branch: string): boolean {
+  const own = header(read(dossier.file)).branch
+  return Boolean(own) && (sameBranch(own ?? '', branch) || branch.startsWith(`${own}-lane-`))
+}
+
+const livesElsewhere = (other: string, dossier: Dossier): boolean =>
+  gitTry(other, 'rev-parse', '--verify', '--quiet', `refs/heads/${header(read(dossier.file)).branch}`).code !== 0
+
 export function borrowedHere(cwd: string): Borrowed[] {
   const sessions = join(stateDir(), 'sessions')
   if (!existsSync(sessions)) return []
-  const held = gitTry(cwd, 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
-  const branches = held.code === 0 ? held.out.split('\n').filter(Boolean) : []
+  const branches = localBranches(cwd)
   if (!branches.length) return []
   const root = attempt(() => realpathSync(ledgerRoot(cwd)))
   if (!root) return []
@@ -183,6 +224,38 @@ export function borrowedHere(cwd: string): Borrowed[] {
   return found
 }
 
+export function borrowedForBranch(cwd: string, branch: string): Borrowed[] {
+  if (!localBranches(cwd).includes(branch)) return []
+  const root = realpathSync(ledgerRoot(cwd))
+  const sessions = join(stateDir(), 'sessions')
+  const failures: unknown[] = []
+  const ledgers = new Set<string>()
+  const found: Borrowed[] = []
+  const keep = (probe: () => void): void => {
+    try {
+      probe()
+    } catch (error) {
+      failures.push(error)
+    }
+  }
+  for (const id of unlessAbsent(['ENOENT'], () => readdirSync(sessions)) ?? []) {
+    keep(() => {
+      const pin = unlessAbsent(['ENOENT', 'EISDIR'], () => read(join(sessions, id)))
+      const home = resolve(pin?.split('\n')[0] ?? '', '..')
+      if (basename(home) === 'dossier' && basename(dirname(home)) === '.scratchpad') ledgers.add(resolve(home, '..', '..'))
+    })
+  }
+  ledgers.delete(root)
+  for (const other of ledgers) {
+    keep(() => {
+      requireReadableLedger(other, ['ENOENT', 'ENOTDIR'])
+      for (const dossier of liveDossiers(other)) if (claimsBranch(dossier, branch) && livesElsewhere(other, dossier)) found.push({ root: other, dossier })
+    })
+  }
+  if (!found.length && failures.length) throw failures[0]
+  return found
+}
+
 function attempt<T>(probe: () => T): T | undefined {
   try {
     return probe()
@@ -195,9 +268,7 @@ function borrowedFrom(root: string, dir: string, branches: string[]): Borrowed |
   const other = resolve(dir, '..', '..', '..')
   if (other === root) return undefined
   const dossier = liveDossiers(other).find((d) => d.dir === dir)
-  const own = dossier && header(read(dossier.file)).branch
-  if (!dossier || !own || !branches.some((b) => sameBranch(own, b) || b.startsWith(`${own}-lane-`))) return undefined
-  if (gitTry(other, 'rev-parse', '--verify', '--quiet', `refs/heads/${own}`).code === 0) return undefined
+  if (!dossier || !branches.some((b) => claimsBranch(dossier, b)) || !livesElsewhere(other, dossier)) return undefined
   return { root: other, dossier }
 }
 
@@ -211,13 +282,18 @@ export function currentBranch(cwd: string): string {
   return done.code === 0 ? done.out.trim() : ''
 }
 
+export function renamedByShip(cwd: string, own: string): string | undefined {
+  const next = shippedName(own)
+  if (next === own || gitTry(cwd, 'rev-parse', '--verify', '--quiet', `refs/heads/${own}`).code === 0) return undefined
+  const moves = gitTry(cwd, 'reflog', 'show', '--format=%gs', `refs/heads/${next}`).out.split('\n')
+  return moves.includes(`Branch: renamed refs/heads/${own} to refs/heads/${next}`) ? next : undefined
+}
+
 function followShipRename(cwd: string, dossier: Dossier): void {
   const text = read(dossier.file)
   const own = header(text).branch ?? ''
-  const next = shippedName(own)
-  if (next === own || gitTry(cwd, 'rev-parse', '--verify', '--quiet', `refs/heads/${own}`).code === 0) return
-  const moves = gitTry(cwd, 'reflog', 'show', '--format=%gs', `refs/heads/${next}`).out.split('\n')
-  if (!moves.includes(`Branch: renamed refs/heads/${own} to refs/heads/${next}`)) return
+  const next = renamedByShip(cwd, own)
+  if (!next) return
   write(dossier.file, setHeader(text, 'branch', next))
   log(dossier, `branch ${own} -> ${next}`)
 }

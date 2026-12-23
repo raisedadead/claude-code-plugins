@@ -141,6 +141,11 @@ export function startLine(cwd: string, dossier: Dossier, verb: string): void {
 
 const deferred = (state: State, tail: string): string => (state === 'later' && !tail ? `until ${tomorrow()}` : tail)
 
+export function mustBeStarted(dossier: Dossier): void {
+  const head = header(read(dossier.file))
+  if (head.state === 'plan') throw new Refusal(`the build is not started: run ds anchors in the worktree of ${head.branch ?? ''}`)
+}
+
 export function cmdAdd(cwd: string, args: Args): string {
   const title = args._.join(' ').trim()
   if (!title || /^<[^>]*>$/.test(title)) throw new Refusal('ds add needs a title: ds add "<title>" [--who A|H] [--state s] [--tail t] [--register]', 2)
@@ -152,6 +157,7 @@ export function cmdAdd(cwd: string, args: Args): string {
   const dossier = args.flags.register ? undefined : dossierOf(cwd, args)
   const file = dossier ? dossier.file : registerFile(root)
   const draft = checked({ id: 'O0', state, who, title, tail: deferred(state, flag(args, 'tail') ?? '') })
+  if (dossier && who === 'A' && state === 'now') mustBeStarted(dossier)
   const row = { ...draft, id: takeId(root) }
   const before = dossier ? read(file) : readOr(file, REGISTER_HEAD)
   write(file, appendRow(before, formatRow(row)))
@@ -167,6 +173,7 @@ export function setState(root: string, id: string, state: State, tail?: string, 
   if (row.state === 'wait' && row.who === 'H' && (state === 'now' || state === 'next') && who === undefined)
     throw new Refusal('say who works it now: --who A or --who H', 2)
   const next = checked({ ...row, state, who: (who as Who | undefined) ?? row.who, tail: deferred(state, tail ?? (state === row.state ? row.tail : '')) })
+  if (file !== registerFile(root) && next.who === 'A' && next.state === 'now') mustBeStarted(asDossier(dirname(file)))
   write(file, setRow(read(file), row, formatRow(next)))
   logFor(root, file, `set ${formatRow(next).slice(2)}`)
   return formatRow(next)

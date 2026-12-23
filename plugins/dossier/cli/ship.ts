@@ -26,6 +26,7 @@ import {
   dossierHome,
   ledgerRoot,
   log,
+  moveClosedPin,
   now,
   pinSession,
   read,
@@ -253,7 +254,9 @@ export function cmdClose(cwd: string, args: Args): string {
   write(dossier.file, text)
   log(dossier, `close ${line}${carry.length ? `; moved ${carry.map((r) => r.id).join(' ')} to OPEN-WORK.md` : ''}`)
   write(join(dossierHome(root), '_archive', '.keep'), '')
+  const closed = realpathSync(dossier.dir)
   renameSync(dossier.dir, target)
+  moveClosedPin(root, closed)
   writeLaterView(root)
   return `closed ${dossier.slug} → ${target}\n${render(triage(root))}`
 }
