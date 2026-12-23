@@ -171,6 +171,7 @@ function stageOf(cwd: string, root: string, branch: string): object {
       handoffOf(cwd, hit.root, hit.dossier)
         .split('\n')
         .find((line) => line.startsWith('next: ')) ?? '',
+    root: hit.root,
   }
 }
 

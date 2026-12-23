@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
@@ -48,8 +48,11 @@ const stage = (cwd: string, ...argv: string[]) => {
   const done = ds(cwd, 'stage', ...argv)
   assert.equal(done.code, 0, done.err)
   assert.equal(done.out.split('\n').length, 1)
-  return JSON.parse(done.out) as object
+  const { root: _, ...rest } = JSON.parse(done.out) as { root?: string }
+  return rest
 }
+
+const rootOf = (cwd: string): string => (JSON.parse(ds(cwd, 'stage', 'demo').out) as { root: string }).root
 
 const PLAN_STAGE = { slug: 'demo', state: 'plan', held: false, next: 'next: /dossier:plan — run ds check --baseline' }
 
@@ -118,6 +121,7 @@ test('stage finds a dossier kept in the ledger of another repo', () => {
   pinned(cwd)
   const other = otherRepo('demo')
   assert.deepEqual(stage(other), PLAN_STAGE)
+  assert.deepEqual([rootOf(cwd), rootOf(other)], [realpathSync(cwd), realpathSync(cwd)], 'the ledger, from either repo')
   assert.deepEqual(stage(other, 'demo-lane-1'), {}, 'this repo holds no such branch')
   sh(other, 'git switch -q main')
   assert.deepEqual(stage(other), {})

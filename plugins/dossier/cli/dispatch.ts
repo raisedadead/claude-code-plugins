@@ -56,7 +56,7 @@ export const COMMANDS: Record<string, Command> = {
   stage: {
     run: cmdStage,
     usage:
-      'stage [<branch>]  one line of JSON, {slug, state, held, next}, of the live dossier of the branch (default: of this work tree) or of its lane, also from the ledger of another repo, or {} with none (exit 1: a ledger cannot be read); writes nothing',
+      'stage [<branch>]  one line of JSON, {slug, state, held, next, root}, of the live dossier of the branch (default: of this work tree) or of its lane, also from the ledger of another repo, or {} with none (exit 1: a ledger cannot be read); writes nothing',
   },
   status: {
     run: cmdStatus,
