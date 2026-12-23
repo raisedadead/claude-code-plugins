@@ -13,7 +13,7 @@
     {
       "name": "dossier",
       "source": "./plugins/dossier",
-      "description": "One plan file per piece of work and a ds command for every repeatable step: plan, plan check, build in scoped rows, one review, shaped commits, close. Built for one operator rig.",
+      "description": "One plan file per piece of work and a ds command for every repeatable step: plan, plan check, build task by task, one review, shaped commits, close. Built for one operator rig.",
       "category": "workflow",
       "keywords": ["dossier", "workflow", "planning", "scratchpad"],
       "license": "ISC",

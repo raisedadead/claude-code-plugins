@@ -7,7 +7,7 @@ An agent will happily report success it cannot demonstrate. These two plugins ma
 | Plugin        | What it does                                                                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **dossier**   | One plan file per piece of work, and a `ds` command for every step that gives the same result each time: the lint, the baseline, the checks, the commits, the hand-off. A model does the judgement. |
-| **whetstone** | Per-task craft — a flaky-test rate, diagnosis, doubt review, grilling, research and HTML reports, skill lint, column budget. Skill lint, column budget and HTML report end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment. |
+| **whetstone** | Per-task craft — a flaky-test rate, lint of changed TypeScript lines, diagnosis, doubt review, grilling, research and HTML reports, skill lint, column budget. Skill lint, column budget and HTML report end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment. |
 
 whetstone works alone, in any repo. dossier is built for the author's own rig: it names whetstone's agents and the rig's tools, and does not fall back when one is missing ([ADAPTERS.md](./plugins/dossier/ADAPTERS.md)).
 
@@ -35,16 +35,16 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 
 | Command             | What it does                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `/dossier:plan`     | Opens a dossier and writes its plan with you: goal, scope, decisions, rows, checks, commits. One fresh agent checks a plan with a risky step, and the author rules on each block. |
-| `/dossier:build`    | Builds the rows of a checked plan, one row at a time, each in its planned commit. `--auto` goes on until no agent row is ready.        |
+| `/dossier:plan`     | Opens a dossier and writes its plan with you: goal, scope, decisions, tasks, checks, commits, and a map with dates. One fresh agent checks a plan with a risky step, and the author rules on each block. |
+| `/dossier:build`    | Builds the tasks of a ready plan, one after the other, each in its planned commit. It goes on until the work is done or needs you.        |
 | `/dossier:ship`     | One review of the branch, the fixup commits folded into the planned commits, the landing, then the CI watch.                         |
-| `/dossier:close`    | Closes the dossier, moves the rows that wait to the register, and archives the folder.                                               |
-| `/dossier:program`  | Plans a program, a dossier of dossiers: one page maps the dossiers and operator steps in layers. `ds program status` tells where each line stands, and `ds program close` archives the page once every line is done or dropped. |
-| `/dossier:backprop` | Turns a bug into a row and a check that fails until the bug is fixed.                                                                 |
+| `/dossier:close`    | Closes the dossier, moves the waiting and later tasks to the register, and archives the folder.                                               |
+| `/dossier:program`  | Plans a program that you start: an ordered list of parts, each a dossier, a step of yours or a check. `ds program status` tells where each part stands, and `ds program close` archives the page once every part is done or dropped. |
+| `/dossier:backprop` | Turns a bug into a task and a check that fails until the bug is fixed.                                                                 |
 
-`ds help` lists the commands under the skills. [FORMAT.md](./plugins/dossier/FORMAT.md) has the file shapes. At session start, `ds triage --start` shows the deferred rows that are due, the rows out of shape and the dossiers whose plan changed after its check.
+`ds help` lists the commands under the skills. [FORMAT.md](./plugins/dossier/FORMAT.md) has the file shapes. At session start, `ds triage --start` shows the later work that is now due, the lines out of shape and the dossiers whose plan changed after its check.
 
-**When to start a dossier:** the work needs more than one commit, spans more than one session, or has a step only you can do. Smaller work runs without one.
+**When to start a dossier:** the work needs more than one session. Smaller work runs without one, however many commits it has.
 
 **whetstone — invoke directly, or let dossier compose them:**
 
@@ -65,23 +65,24 @@ whetstone also ships its scripts as commands on the Bash tool's `PATH` while it 
 
 ```
 /dossier:plan auth-token-cache "Cache auth tokens in Valkey with a TTL clamp"
-/dossier:build --auto
+/dossier:build
 /dossier:ship
 /dossier:close "auth tokens cached with a clamped TTL"
 ```
 
-`--auto` stops when no agent row is ready; a step of yours waits until the rows its `after O<N>` tail names are done. The prompt of the landing is yours.
+The build stops when no agent task is ready; a step of yours waits until the tasks its `after O<N>` tail names are done. The prompt of the landing is yours.
 
 ## Hooks
 
-Each plugin ships one hook, and neither stops a tool call or a turn.
+Each plugin ships one hook module, and neither stops a tool call or a turn.
 
 | Hook                     | Plugin    | What it does                                                                                                                      |
 | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| session-start triage     | dossier   | Adds the output of `ds triage --start` as context at start, after `/clear` and on resume; nothing when no row is due. It skips a compaction. |
+| session-start triage     | dossier   | Adds the output of `ds triage --start` as context at start, after `/clear` and on resume; nothing when no work is due. It skips a compaction. |
+| pin transfer             | dossier   | After `/clear`, gives the new session the dossier pin of the old one, before triage. |
 | skill lint reminder      | whetstone | After an Edit or Write of `skills/<name>/SKILL.md`, adds the `lint-skill` findings for that file as context.                       |
 
-Under managed settings, `managed-mcp.json` or a Team or Enterprise `/login`, Claude Code's built-in guard `sec-default` does not run a user-installed mod's `classic.*` hooks, so neither hook runs. `/plugin` shows a note on the plugin. See RESEARCH.md F46.
+Under managed settings, `managed-mcp.json` or a Team or Enterprise `/login`, Claude Code's built-in guard `sec-default` does not run a user-installed mod's `classic.*` hooks, so none of these hooks runs. `/plugin` shows a note on the plugin. See RESEARCH.md F46.
 
 The checks that stop a step are `ds` commands, which exit 1 when the step before them has not passed; [ARCHITECTURE.md](./ARCHITECTURE.md) has the verdict grammar.
 

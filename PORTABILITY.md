@@ -51,7 +51,7 @@ flowchart TB
 
 | Host | Load the local directory | Example command | Native skill |
 | --- | --- | --- | --- |
-| omp | `omp plugin link "$out/dossier"` | `/dossier:build --auto` | `/skill:dossier-build --auto` |
+| omp | `omp plugin link "$out/dossier"` | `/dossier:build` | `/skill:dossier-build` |
 | Pi | `pi install "$out/whetstone"` | `/whetstone:grill cache policy` | `/skill:whetstone-grill cache policy` |
 
 These install commands change your profile. Use a disposable profile for experiments. Both hosts refer to the package directory, so keep it in place while installed. To swap the examples, change the host and plugin arguments and choose a fresh destination.
@@ -261,7 +261,7 @@ flowchart TB
 - **Landing:** green CI on a pushed branch does not mean it landed. `ds turn` can start the close procedure if the tip is on the remote base or if neither a local nor a remote-tracking tip remains. The latter accommodates squash merges but cannot distinguish a merge from a discarded branch. Confirm landing and CI independently; if either is unknown, keep the dossier and worktrees. [Ship procedure](./plugins/dossier/skills/ship/SKILL.md) · [Turn rules](./plugins/dossier/TURN.md)
 - **Review:** a plain `ds close` of a plan with planned commits exits 1 without a reviewer PASS: in the review record for a branch tip it can see, else a newest `record review` line in the worklog that is PASS (a later CHANGES exits 1). `ds close --drop "<reason>"` closes a stopped dossier as dropped with no review.
 - **Archive:** settle `now` and `next` rows first. `ds close` carries `wait` and `later` rows and their notes into the register under the same IDs. It archives the dossier, not the worktree. [Close procedure](./plugins/dossier/skills/close/SKILL.md)
-- **Program:** a map of dossiers and operator steps has its own lifetime. Use `ds program close` once all mapped lines are done or dropped. [Program format](./plugins/dossier/FORMAT.md#programmd)
+- **Program:** a map of dossiers, operator steps and checks has its own lifetime. Use `ds program close` once all mapped lines are done or dropped. [Program format](./plugins/dossier/FORMAT.md#programmd)
 
 ## What must another host prove?
 

@@ -8,17 +8,17 @@ Check [`RESEARCH.md`](./RESEARCH.md) §D first. Several obvious-looking improvem
 
 The standing example: the commit SHA is the version, so both `plugin.json` files ship without a `version` key and stay that way. See D1. The repo cuts no releases; the `CHANGELOG.md` files keep the history to 2026-10-11 (D46).
 
-Then read §O. Work worth doing here is already listed there, with the reason it has not been done yet — starting from §O beats inventing a task, and re-filing something already tracked is the most common way a session wastes its first hour. Count what is live with `grep -cE '^\| O[0-9]+ .*\| *(open|partial)' RESEARCH.md` rather than trusting a number written in prose; O-rows flip state as work lands.
+Then read §O, at most 7 open strides, each with a prediction and a check date. Day-to-day work is in `.scratchpad/OPEN-WORK.md` in the main checkout, which the `ds` commands own (D57). Check both before you file work, so that nothing is tracked twice.
 
 ## Priorities
 
 Honesty > Recoverability > Leverage, in that order. Use it to settle conflicts rather than arguing them case by case.
 
-Describe every gate as the thing it actually is. An opt-in gate, a default-off gate and an advisory nag each get named as such; a verdict parsed from a model is model-judgment, and computation is what a script returns. `claim-check` exits 1 on a sentence that claims enforcement while naming neither an exit code nor one of those labels.
+Describe every gate as the thing it actually is. An opt-in gate, a default-off gate and an advisory nag each get named as such; a verdict parsed from a model is model-judgment, and computation is what a script returns. `claim-check` exits 1 on a sentence that claims enforcement with no backing (an exit code, a `path:line`, a URL or an issue number) and no label it knows, such as `advisory`, `nag`, `opt-in` or `model-judgment`.
 
 `blocks`, `enforces` and `gates` are claims about runtime, and a doc cannot prove one. Run the thing and read the exit code before writing the verb.
 
-The shape to watch is **right behaviour, wrong stated reason** — a correct `--cached` read justified by a false claim about what `git diff HEAD` does. Nothing the claim predicted ever failed, so no test could catch it, and it read as authoritative through three reviews. When you write down *why* a thing is done, that sentence needs a probe too. See F25.
+The shape to watch is **right behaviour, wrong stated reason** — a correct `--cached` read justified by a false claim about what `git diff HEAD` does. Nothing the claim predicted ever failed, so no test could catch it, and it read as authoritative through three reviews. When you write down *why* a thing is done, that sentence needs a check too. See F25.
 
 ## Evidence
 
@@ -28,7 +28,7 @@ When a claim names a command, run that command with its arguments, not one that 
 
 ## Tests
 
-Before you ask the operator to push, run `bash tools/ci.sh all` and read its last line. It is the list CI runs, at CI's versions, except `node-tests`, which `CI_STEPS=node-tests bash tools/ci.sh all` runs; a `CI: FAIL` line names each failed step.
+Before a push or a landing, run `bash tools/ci.sh all` and read its last line. It is the list CI runs, at CI's versions, except `node-tests`, which `CI_STEPS=node-tests bash tools/ci.sh all` runs; a `CI: FAIL` line names each failed step.
 
 Tests guard invariants that would silently break. They do not assert that documentation contains a phrase. Every gate wants two tests: one proving it fires, one proving it does not false-positive.
 
