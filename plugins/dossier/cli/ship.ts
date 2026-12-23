@@ -1,5 +1,5 @@
 import { existsSync, realpathSync, renameSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import {
   changedPaths,
   clean,
@@ -21,10 +21,12 @@ import { checks, commits, edges, header, replaceSection, rows, section, setHeade
 import { formatRow } from '../engine/rows.ts'
 import { git, gitTry, Refusal, run } from '../engine/sh.ts'
 import {
+  claimsBranch,
   currentBranch,
   type Dossier,
   dossierHome,
   ledgerRoot,
+  liveDossiers,
   log,
   moveClosedPin,
   now,
@@ -104,12 +106,21 @@ export function cmdPackReview(cwd: string, args: Args): string {
   return out
 }
 
+const quoted = (path: string): string => `'${path.replace(/'/g, "'\\''")}'`
+
+function unlogged(cwd: string): string {
+  const live = gitTry(cwd, 'rev-parse', '--git-dir').code === 0 ? liveDossiers(ledgerRoot(cwd)) : []
+  if (live.length > 1) return `; several dossiers are live, nothing logged: run this again with --dossier <slug>, one of ${live.map((d) => d.slug).join(', ')}`
+  return '; no dossier found for this branch, nothing logged: to log it, run this again with DS_ROOT set to the main checkout that holds the dossier'
+}
+
 export function cmdRecordReview(cwd: string, args: Args): string {
   const path = args._[0]
   if (!path || !existsSync(path)) throw new Refusal('usage: ds record review <findings file>', 2)
   const dossier = optionalDossier(cwd, args)
   const findings = read(path)
   const verdict = checkedVerdict(findings, REVIEW_LABELS)
+  const note = dossier ? '' : unlogged(cwd)
   if (verdict === 'PASS') {
     const tree = gitTry(cwd, 'rev-parse', '--show-toplevel').out.trim()
     const lines = [...findings.matchAll(/^REVIEWED: (\/.+) (\S+) \S+\.\.(\S+)\s*$/gm)]
@@ -118,7 +129,14 @@ export function cmdRecordReview(cwd: string, args: Args): string {
     const own = dossier ? header(read(dossier.file)).branch : undefined
     const reviewed = here.length ? here.map(([, , branch]) => branch) : [currentBranch(cwd)]
     const foreign = own ? reviewed.find((b) => !sameBranch(b, own) && !b.startsWith(`${own}-lane-`)) : undefined
-    if (foreign !== undefined) throw new Refusal(`the PASS is for ${foreign || 'a detached HEAD'}, not for ${own} or a lane of it`)
+    if (dossier && foreign !== undefined) {
+      const away = lines.find((line) => !here.includes(line) && existsSync(join(line[1] ?? '', '.git')) && claimsBranch(dossier, line[2] ?? ''))
+      const inWords = here.length ? '; if its dossier is in the ledger of another repo, run this again with DS_ROOT set to the main checkout of that repo' : ''
+      const route = away
+        ? `; the findings name ${away[2]} in ${away[1]}, so record it there: cd ${quoted(away[1] ?? '')} && DS_ROOT=${quoted(ledgerRoot(cwd))} ds record review ${quoted(resolve(cwd, path))} --dossier ${dossier.slug}`
+        : inWords
+      throw new Refusal(`the PASS is for ${foreign || 'a detached HEAD'}, not for ${own} or a lane of it${route}`)
+    }
     const holds = (sha: string): boolean => /^[0-9a-f]{7,64}$/.test(sha) && gitTry(tree, 'rev-parse', '--verify', `${sha}^{tree}`).out.trim() === treeOf(tree)
     if (shas.length && !shas.some(holds)) throw new Refusal(`no REVIEWED: line of ${tree} has the tree of HEAD; run ds pack review and get a fresh review`)
   }
@@ -127,8 +145,10 @@ export function cmdRecordReview(cwd: string, args: Args): string {
     if (verdict === 'PASS') write(dossier.file, setHeader(read(dossier.file), 'state', 'ship'))
   }
   if (verdict === 'CHANGES')
-    throw new Refusal(`REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done task, or add a task for a new file or design: ${path}`)
-  return dossier ? 'REVIEW: PASS; state is ship' : 'REVIEW: PASS'
+    throw new Refusal(
+      `REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done task, or add a task for a new file or design: ${path}${note}`,
+    )
+  return dossier ? 'REVIEW: PASS; state is ship' : `REVIEW: PASS${note}`
 }
 
 export function cmdShape(cwd: string, args: Args): string {

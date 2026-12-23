@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 import { ds, file, planned, recordReview, repo, sh } from './kit.ts'
+
+function otherRepo(home: string, name = 'lib'): string {
+  const lib = join(dirname(home), name)
+  mkdirSync(lib)
+  sh(lib, 'git init -q -b main && git commit -qm "chore: init" --allow-empty && git switch -qc demo')
+  sh(lib, 'echo one > one.ts && git add . && git commit -qm "feat: one"')
+  return lib
+}
 
 test('a recorded review does not narrow the next pack', () => {
   const cwd = repo()
@@ -142,6 +150,104 @@ test("record review refuses a PASS for a branch that is not the dossier's", () =
   )
   assert.equal(review(named('fix/cc-abc123-topic')).code, 0, 'the name from before the ship rename')
   assert.equal(review(named('fix/other-topic')).code, 1)
+})
+
+test('a PASS for the branch in another repo, recorded from the ledger, names the route and the route works', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const lib = otherRepo(cwd)
+  const findings = join(dirname(path), 'review.md')
+  file(findings, `REVIEWED: ${lib} demo main..${sh(lib, 'git rev-parse HEAD')}\nVERDICT: PASS\n`)
+  const refused = ds(cwd, 'record', 'review', findings)
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /PASS is for main, not for demo or a lane of it/)
+  const root = sh(cwd, 'git rev-parse --show-toplevel')
+  const route = `cd '${lib}' && DS_ROOT='${root}' ds record review '${findings}' --dossier demo`
+  assert.ok(refused.err.includes(route), refused.err)
+  assert.match(file(path), /^state: plan$/m)
+  process.env.DS_ROOT = root
+  try {
+    const done = ds(lib, 'record', 'review', findings, '--dossier', 'demo')
+    assert.equal(done.code, 0, done.err)
+    assert.match(file(path), /^state: ship$/m)
+  } finally {
+    delete process.env.DS_ROOT
+  }
+})
+
+test('a refused PASS names no route when no other repo reviewed the dossier branch', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const lib = otherRepo(cwd)
+  const findings = join(dirname(path), 'review.md')
+  const head = sh(lib, 'git rev-parse HEAD')
+  for (const line of [`${lib} topic`, `${dirname(cwd)} demo`, `${lib}-gone demo`]) {
+    file(findings, `REVIEWED: ${line} main..${head}\nVERDICT: PASS\n`)
+    const refused = ds(cwd, 'record', 'review', findings)
+    assert.equal(refused.code, 1)
+    assert.doesNotMatch(refused.err, /DS_ROOT/, line)
+  }
+})
+
+test('record review with several live dossiers and none picked names them, not DS_ROOT', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  assert.equal(ds(cwd, 'new', 'other').code, 0)
+  const findings = join(dirname(path), 'review.md')
+  const note = /several dossiers are live, nothing logged: run this again with --dossier <slug>, one of demo, other/
+  file(findings, 'VERDICT: PASS\n')
+  const passed = ds(cwd, 'record', 'review', findings)
+  assert.equal(passed.code, 0, passed.err)
+  assert.match(passed.out, /^REVIEW: PASS/)
+  assert.match(passed.out, note)
+  assert.doesNotMatch(passed.out, /DS_ROOT/)
+  file(findings, 'one.ts:1: major: it breaks. Fix.\nVERDICT: CHANGES\n')
+  const changes = ds(cwd, 'record', 'review', findings)
+  assert.equal(changes.code, 1)
+  assert.match(changes.err, note)
+  assert.doesNotMatch(changes.err, /DS_ROOT/)
+})
+
+test("a PASS refused in the branch's repo, over its unrelated dossier, says to set DS_ROOT", () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  sh(cwd, 'git switch -qc topic && echo one > src/one.ts && git add . && git commit -qm "feat: one"')
+  const findings = join(dirname(path), 'review.md')
+  file(findings, `REVIEWED: ${cwd} topic main..${sh(cwd, 'git rev-parse HEAD')}\nVERDICT: PASS\n`)
+  const refused = ds(cwd, 'record', 'review', findings)
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /PASS is for topic, not for demo or a lane of it/)
+  assert.match(refused.err, /ledger of another repo, run this again with DS_ROOT set to the main checkout of that repo/)
+})
+
+test('the printed route keeps each path as one shell word', () => {
+  const cwd = repo()
+  const path = planned(cwd)
+  const lib = otherRepo(cwd, "lib it's $(touch expanded) `x` $HOME")
+  const findings = join(dirname(path), "review it's.md")
+  file(findings, `REVIEWED: ${lib} demo main..${sh(lib, 'git rev-parse HEAD')}\nVERDICT: PASS\n`)
+  const [, route = ''] = ds(cwd, 'record', 'review', findings).err.split('record it there: ')
+  const root = sh(cwd, 'git rev-parse --show-toplevel')
+  const ran = sh(cwd, `ds() { printf '%s\\n' "$(pwd -P)" "$DS_ROOT" "$@"; }\n${route}`)
+  assert.deepEqual(ran.split('\n'), [sh(lib, 'pwd -P'), root, 'record', 'review', findings, '--dossier', 'demo'])
+  assert.equal(existsSync(join(lib, 'expanded')), false)
+})
+
+test('record review with no dossier for the branch says that nothing was logged and how to log it', () => {
+  const cwd = repo()
+  planned(cwd)
+  const lib = otherRepo(cwd)
+  const findings = join(dirname(lib), 'review.md')
+  file(findings, `REVIEWED: ${lib} demo main..${sh(lib, 'git rev-parse HEAD')}\nVERDICT: PASS\n`)
+  const note = /no dossier found for this branch, nothing logged.*DS_ROOT/
+  const passed = ds(lib, 'record', 'review', findings)
+  assert.equal(passed.code, 0, passed.err)
+  assert.match(passed.out, /^REVIEW: PASS/)
+  assert.match(passed.out, note)
+  file(findings, 'one.ts:1: major: it breaks. Fix.\nVERDICT: CHANGES\n')
+  const changes = ds(lib, 'record', 'review', findings)
+  assert.equal(changes.code, 1)
+  assert.match(changes.err, note)
 })
 
 test('help lists every command and an unknown command fails', () => {
