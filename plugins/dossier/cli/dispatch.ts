@@ -170,7 +170,7 @@ export function main(
   }
   try {
     const args = parse(COMMANDS[pair] ? rest : argv.slice(1))
-    out(command.run(cwd, args))
+    out(args.flags.help !== undefined || args._.includes('-h') ? `usage: ds ${command.usage}` : command.run(cwd, args))
     return 0
   } catch (error) {
     if (!(error instanceof Refusal)) throw error

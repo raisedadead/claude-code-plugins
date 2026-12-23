@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
-import { ds, file, planned, recordReview, repo, sh } from './kit.ts'
+import { COMMANDS } from '../cli/dispatch.ts'
+import { checkedPlan, ds, file, planned, recordReview, repo, sh } from './kit.ts'
 
 function otherRepo(home: string, name = 'lib'): string {
   const lib = join(dirname(home), name)
@@ -248,6 +249,44 @@ test('record review with no dossier for the branch says that nothing was logged 
   const changes = ds(lib, 'record', 'review', findings)
   assert.equal(changes.code, 1)
   assert.match(changes.err, note)
+})
+
+function withFixup(cwd: string): { path: string; state: () => string[] } {
+  const path = checkedPlan(cwd)
+  sh(cwd, 'git switch -qc demo')
+  for (const [name, subject] of [
+    ['b', 'feat(b): add the b module'],
+    ['c', 'feat(c): add the c module'],
+    ['d', 'fixup! feat(b): add the b module'],
+  ]) {
+    sh(cwd, `echo ${name} > src/${name}.ts && git add . && git commit -qm "${subject}"`)
+  }
+  return { path, state: () => [sh(cwd, 'git rev-parse HEAD'), file(path), file(join(dirname(path), 'worklog.md'))] }
+}
+
+test('shape --help folds nothing; shape without the flag folds', () => {
+  const cwd = repo()
+  const { state } = withFixup(cwd)
+  const before = state()
+  for (const flag of ['--help', '-h']) {
+    const asked = ds(cwd, 'shape', flag)
+    assert.deepEqual([asked.code, asked.out], [0, `usage: ds ${COMMANDS.shape?.usage}`], asked.err)
+    assert.deepEqual(state(), before, flag)
+  }
+  assert.equal(ds(cwd, 'shape').out, 'SHAPE: OK, 2 commits')
+})
+
+test('--help and -h on every command print its usage and change nothing', () => {
+  const cwd = repo()
+  const { state } = withFixup(cwd)
+  const before = state()
+  for (const flag of ['--help', '-h']) {
+    for (const [name, command] of Object.entries(COMMANDS)) {
+      const asked = ds(cwd, ...name.split(' '), flag)
+      assert.deepEqual([asked.code, asked.out], [0, `usage: ds ${command.usage}`], `${name} ${flag}: ${asked.err}`)
+      assert.deepEqual(state(), before, `${name} ${flag}`)
+    }
+  }
 })
 
 test('help lists every command and an unknown command fails', () => {
