@@ -87,7 +87,7 @@ function adoptable(root: string, id: string): Row {
     )
   if (line.state === 'wait' && line.tail && !/^after O\d/.test(line.tail))
     throw new Refusal(
-      `${id} waits on something other than rows (${line.tail}); starting a dossier would lose that reason: settle it with ds set ${id} next first`,
+      `${id} waits on something other than tasks (${line.tail}); starting a dossier would lose that reason: settle it with ds set ${id} next first`,
     )
   const states = rowStates(root)
   const after = needs(line)
@@ -106,7 +106,7 @@ function findRow(root: string, id: string): { file: string; row: Row } {
     const found = spanRows(read(file)).rows.find((row) => row.id === id)
     if (found) return { file, row: found }
   }
-  throw new Refusal(`no row ${id} in OPEN-WORK.md or a live dossier`)
+  throw new Refusal(`no task or line ${id} in OPEN-WORK.md or a live dossier`)
 }
 
 export function checked(row: Row): Row {

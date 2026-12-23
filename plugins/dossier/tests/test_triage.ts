@@ -84,7 +84,7 @@ test('triage --json names the lines on the map of each live program, and the tex
   )
   assert.deepEqual(mapped(), ['O9', 'O10', 'O11', 'O16'])
   assert.deepEqual(text(), before)
-  assert.match(before[1] ?? '', /Deferred and now due:\n- O11 Re-read the spend/)
+  assert.match(before[1] ?? '', /Later, now due:\n- O11 Re-read the spend/)
 })
 
 type Held = { slug: string; state: string; next?: string; hold?: { id: string; state: string; tail: string } }

@@ -6,7 +6,7 @@ type SessionCase = {
   context?: string[]
 }
 
-const due = 'Deferred and now due:\n- O2 Approve the PR (OPEN-WORK.md; date 2026-11-01 passed)'
+const due = 'Later, now due:\n- O2 Approve the PR (OPEN-WORK.md; date 2026-11-01 passed)'
 const stale = 'Plan changed since its check:\n- demo'
 const malformed = 'Out of shape:\n- line 4 - bad row'
 

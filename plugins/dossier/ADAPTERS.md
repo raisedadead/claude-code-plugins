@@ -4,8 +4,9 @@ Dossier targets one operator's rig. Claude Code supplies the host for that rig. 
 
 | Part | Used by | Where it lives |
 | --- | --- | --- |
-| Agents `whetstone:plan-checker`, `whetstone:reviewer`, `whetstone:gatherer`, `whetstone:whetstone-doubter` | `/dossier:plan`, `/dossier:program`, `/dossier:ship` | the whetstone plugin |
+| Agents `whetstone:plan-checker`, `whetstone:reviewer`, `whetstone:security-reviewer`, `whetstone:gatherer`, `whetstone:whetstone-doubter` | `/dossier:plan`, `/dossier:program`, `/dossier:ship` | the whetstone plugin |
 | The read-only shell and scratch-only writes of those agents, which ship with `Bash` and `Write` | every spawn of them | the rig (`validators.ts`, from dot_claude ff36c41) |
+| Skills `whetstone:grill`, `whetstone:doubt-pass` | `/dossier:plan` | the whetstone plugin |
 | `wt switch --create --no-cd` for the dossier worktree and the lane worktrees | `/dossier:build` | worktrunk's `wt` |
 | A landing decision and permission prompt. `land` takes `repo`, `branch`, `title` and resolves the base. `ship` takes the additional `base` for a PR. Both can fast-forward; follow the result, including any rename or `ci-wait` instruction. | `/dossier:ship` | the rig's `mcp__rig__land` and `mcp__rig__ship` |
 | Review of the reply's `REVIEWED:` and `VERDICT:` lines. The rig keeps session records and appends history to `reviews.jsonl`. `ds` only reads the history. | `/dossier:ship` | the rig (`reviewlog.ts`, `landing.ts`) |

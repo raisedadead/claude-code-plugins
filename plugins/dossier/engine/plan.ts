@@ -263,20 +263,21 @@ export function lint(text: string): string[] {
   errors.push(...bad.map((b) => `Rows line ${b.line}: ${b.why}: ${b.text}`))
   const rowIds = new Set(all.map((r) => r.id))
   const checkNames = new Set(found.checks.map((c) => c.name))
-  for (const check of found.checks) for (const id of check.rows) if (!rowIds.has(id)) errors.push(`Checks: ${check.name} names ${id}, which is not a row`)
+  for (const check of found.checks) for (const id of check.rows) if (!rowIds.has(id)) errors.push(`Checks: ${check.name} names ${id}, which is not a task`)
   for (const edge of edges(text)) {
-    if (!edge.refs.length) errors.push(`Edge cases: "${edge.text}" is tied to no row or check`)
-    for (const ref of edge.refs) if (!rowIds.has(ref) && !checkNames.has(ref)) errors.push(`Edge cases: "${edge.text}" names ${ref}, which is no row or check`)
+    if (!edge.refs.length) errors.push(`Edge cases: "${edge.text}" is tied to no task or check`)
+    for (const ref of edge.refs) if (!rowIds.has(ref) && !checkNames.has(ref)) errors.push(`Edge cases: "${edge.text}" names ${ref}, which is no task or check`)
   }
   const planned = commits(text)
   if (!planned.length) errors.push('Commits: no planned commits')
   const inCommit = new Map<string, number>()
   for (const commit of planned) {
     errors.push(...subjectErrors(commit.subject).map((e) => `Commits: ${e}`))
-    if (!commit.rows.length) errors.push(`Commits: "${commit.subject}" has no rows`)
+    if (!commit.rows.length) errors.push(`Commits: "${commit.subject}" has no tasks`)
     if (!commit.paths.length) errors.push(`Commits: "${commit.subject}" has no paths`)
+    if (commit.paths.some((path) => path.includes(','))) errors.push(`Commits: "${commit.subject}" has a comma in its paths; separate them with spaces`)
     for (const id of commit.rows) {
-      if (!rowIds.has(id)) errors.push(`Commits: "${commit.subject}" names ${id}, which is not a row`)
+      if (!rowIds.has(id)) errors.push(`Commits: "${commit.subject}" names ${id}, which is not a task`)
       inCommit.set(id, (inCommit.get(id) ?? 0) + 1)
     }
     for (const other of planned) {

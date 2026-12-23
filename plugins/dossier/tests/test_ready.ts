@@ -54,7 +54,7 @@ test('ds next skips an agent row whose after rows are open', () => {
   ds(cwd, 'set', 'O1', 'next', 'after O3')
   const held = ds(cwd, 'next')
   assert.equal(held.code, 3)
-  assert.match(held.err, /waits on other rows:\n- O1 next A Add the b module · after O3/)
+  assert.match(held.err, /waits on other tasks:\n- O1 next A Add the b module · after O3/)
 })
 
 test('handoff names the build while an agent row is ready', () => {
@@ -97,7 +97,7 @@ test('triage lists an operator row that is not ready as blocked', () => {
   )
   const text = ds(cwd, 'triage').out
   assert.doesNotMatch(text, /Waits on the operator/)
-  assert.match(text, /Yours, after other rows:\n- O2 Add the c module \(demo; after O1 and O9\)\n- O3 Approve the PR \(demo; after O1\)/)
+  assert.match(text, /Yours, waiting for other tasks:\n- O2 Add the c module \(demo; after O1 and O9\)\n- O3 Approve the PR \(demo; after O1\)/)
   const view = JSON.parse(ds(cwd, 'triage', '--json').out)
   assert.deepEqual(view.wait, [])
   assert.deepEqual(

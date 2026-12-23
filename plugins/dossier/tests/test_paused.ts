@@ -71,6 +71,6 @@ test('when every open row is paused, next points at the ship and handoff names n
   ds(cwd, 'set', 'O3', 'wait', 'paused: c', '--who', 'H')
   const held = ds(cwd, 'next')
   assert.equal(held.code, 4)
-  assert.match(held.err, /no open row left/)
+  assert.match(held.err, /no open task left/)
   assert.doesNotMatch(ds(cwd, 'handoff').out, /operator:/)
 })

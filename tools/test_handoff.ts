@@ -105,7 +105,7 @@ test('omp, Pi and Claude share a linked worktree but only the rig supplies revie
   const dir = dirname(file)
   assert.equal(dirname(dir), join(main, '.scratchpad/dossier'))
   writeFileSync(file, plan)
-  assert.match(pi(1, 'close', 'premature'), /open rows;[^\n]*\n- O2 next A Add greeting/)
+  assert.match(pi(1, 'close', 'premature'), /open tasks;[^\n]*\n- O2 next A Add greeting/)
   assert.equal(read(file), plan.trim())
   claude('check', '--baseline')
   omp('anchors')

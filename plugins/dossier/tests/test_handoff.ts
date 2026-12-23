@@ -149,20 +149,15 @@ test('turn: go when the step may start, else stop with the card steps', () => {
   const cwd = repo()
   checkedPlan(cwd)
   const cards = 'card: [H] O3 Approve the PR\ncard: /dossier:build'
-  assert.equal(ds(cwd, 'turn').out, `operator: O3 Approve the PR\nnext: /dossier:build\nturn: stop\n${cards}`)
-  assert.equal(
-    ds(cwd, 'turn', '--auto').out,
-    `operator: O3 Approve the PR\nnext: /dossier:build\nturn: go\n${cards}`,
-    'an --auto build starts beside an operator row',
-  )
+  assert.equal(ds(cwd, 'turn').out, `operator: O3 Approve the PR\nnext: /dossier:build\nturn: go\n${cards}`, 'a build goes on beside an operator task')
   ds(cwd, 'set', 'O3', 'done', 'approved')
   assert.equal(ds(cwd, 'turn').out, 'next: /dossier:build\nturn: go\ncard: /dossier:build')
   ds(cwd, 'set', 'O100', 'wait', 'paused: after the release', '--who', 'H')
-  assert.match(ds(cwd, 'turn', '--auto').out, /^held: .*\nturn: stop\ncard: ds set O100 next --who A$/)
+  assert.match(ds(cwd, 'turn').out, /^held: .*\nturn: stop\ncard: ds set O100 next --who A$/)
   ds(cwd, 'set', 'O100', 'next', '--who', 'A')
   ds(cwd, 'set', 'O1', 'wait', 'after O2')
   ds(cwd, 'set', 'O2', 'wait', 'after O1')
-  assert.match(ds(cwd, 'turn').out, /^blocked: O1 [^\n]*\nblocked: O2 [^\n]*\nturn: stop$/, 'blocked rows get no card')
+  assert.match(ds(cwd, 'turn').out, /^blocked: O1 [^\n]*\nblocked: O2 [^\n]*\nturn: stop$/, 'blocked tasks get no card')
   const big = repo()
   threeCommits(big)
   assert.equal(ds(big, 'turn').out, `${CUTS}\nturn: go\ncard: /dossier:plan`, 'the session rules on the cuts')

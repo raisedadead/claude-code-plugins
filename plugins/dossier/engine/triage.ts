@@ -27,7 +27,7 @@ export type Live = { slug: string; state: string; counts: Record<string, number>
 export type Triage = { wait: Flag[]; blocked: Flag[]; paused: Flag[]; due: Flag[]; stale: Flag[]; shape: Flag[]; live: Live[]; mapped: string[] }
 
 const STALE_DAYS = 3
-export const LATER_HEAD = '<!-- Written by ds triage from the later rows. Edits here are lost. -->'
+export const LATER_HEAD = '<!-- Written by ds triage from the later lines. Edits here are lost. -->'
 
 function registerRows(root: string): { rows: (Row & { line: number })[]; bad: Bad[] } {
   const text = readOr(registerFile(root))
@@ -175,7 +175,7 @@ function groupOf(out: string[], title: string, flags: Flag[]): void {
 
 export function renderStart(view: Triage): string {
   const out: string[] = []
-  groupOf(out, 'Deferred and now due', view.due)
+  groupOf(out, 'Later, now due', view.due)
   groupOf(out, 'Out of shape', view.shape)
   const changed = view.live.filter((d) => d.replan)
   if (changed.length) out.push('Plan changed since its check:', ...changed.map((d) => `- ${d.slug}`))
@@ -186,9 +186,9 @@ export function render(view: Triage): string {
   const out: string[] = []
   const group = (title: string, flags: Flag[]): void => groupOf(out, title, flags)
   group('Waits on the operator', view.wait)
-  group('Yours, after other rows', view.blocked)
+  group('Yours, waiting for other tasks', view.blocked)
   group('Paused', view.paused)
-  group('Deferred and now due', view.due)
+  group('Later, now due', view.due)
   group('In progress with no recent work', view.stale)
   group('Out of shape', view.shape)
   if (view.live.length) {
@@ -199,7 +199,7 @@ export function render(view: Triage): string {
         .join(', ')
       const held = d.hold ? `held: ${d.hold.id} ${d.hold.state}${d.hold.tail ? ` (${d.hold.tail})` : ''}; ` : ''
       out.push(
-        `- ${d.slug}: ${d.state}; ${held}${counts || 'no rows'}${d.next ? `; next ${d.next}` : ''}${d.replan ? '; the plan changed since its check' : ''}`,
+        `- ${d.slug}: ${d.state}; ${held}${counts || 'no tasks'}${d.next ? `; next ${d.next}` : ''}${d.replan ? '; the plan changed since its check' : ''}`,
       )
     }
   }

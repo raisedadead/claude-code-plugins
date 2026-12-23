@@ -67,26 +67,26 @@ test('program: add --line maps an existing line, and bad input is refused', () =
   assert.equal(existsSync(join(process.env.DS_STATE_DIR ?? '', 'next-id')), false)
 })
 
-const STATUS = `identity · active · done 1/11 · yours 1 · ready 1 · blocked 1
+const STATUS = `identity · active · 1 of 11 parts done: 1 dossier · yours 1 · next 1 · waiting 1
 
 Done (1)
-- O10 Ship the base · lane A · a1b2c3
+- O10 Ship the base · a1b2c3
 
 Dropped (1)
 - O11 Old idea · replaced by a new plan
 
 In progress (2)
-- O12 dossier 2026-11-14-feature · lane A · build · 1/3 · next O51
+- O12 dossier 2026-11-14-feature · build · 1/3 · next O51
 - O20 Hand work
 
 Waits on you (1)
 - O13 Give the go
 
-Ready to start (1)
-- O15 Build part two · lane B · start: /dossier:plan, ds new <slug> --adopt O15
+Next (1)
+- O15 Build part two · start: /dossier:plan, ds new <slug> --adopt O15
 
-Blocked (1)
-- O16 Build part three · lane B · waits on O15 Build part two, O30 Outside work, O51 Second part, O77 (in no ledger file)
+Waiting (1)
+- O16 Build part three · waits on O15 Build part two, O30 Outside work, O51 Second part, O77 (in no ledger file)
 
 Paused (1)
 - O14 Hold this · paused: the operator stopped it
@@ -149,7 +149,7 @@ test('program: status groups the lines in plain words', () => {
   mapOf(ds(cwd, 'program', 'new', 'other', 'Other work').out, ['O10'])
   assert.equal(
     ds(cwd, 'program', 'status').out,
-    'identity · active · done 1/11 · yours 1 · ready 1 · blocked 1\nother · finished · done 1/1 · yours 0 · ready 0 · blocked 0',
+    'identity · active · 1 of 11 parts done: 1 dossier · yours 1 · next 1 · waiting 1\nother · finished · 1 of 1 parts done: 1 dossier · yours 0 · next 0 · waiting 0',
   )
 })
 
@@ -200,8 +200,8 @@ test('program status with a slug prints each line as JSON', () => {
       slug: 'feature',
       name: '2026-11-14-feature',
     },
-    { id: 'O12', state: 'next', who: 'H', title: 'Give the go', tail: 'after O11', lane: '', brief: '', group: 'Blocked' },
-    { id: 'O13', state: 'next', who: 'A', title: 'Build part two', tail: '', lane: 'B', brief: 'Two. done when it builds', group: 'Ready to start' },
+    { id: 'O12', state: 'next', who: 'H', title: 'Give the go', tail: 'after O11', lane: '', brief: '', group: 'Waiting' },
+    { id: 'O13', state: 'next', who: 'A', title: 'Build part two', tail: '', lane: 'B', brief: 'Two. done when it builds', group: 'Next' },
     { id: 'O19', lane: 'C', brief: 'Gone', group: 'Fix the page' },
   ])
   assert.equal('lines' in JSON.parse(ds(cwd, 'program', 'status', '--json').out).programs[0], false)
@@ -236,7 +236,7 @@ test('program: status shows paused when only paused lines are open, and leaves d
   make('plain', ['O10', 'O11'])
 
   assert.deepEqual(status('held'), { slug: 'held', state: 'paused', done: 1, total: 4, yours: 0, ready: 0, blocked: 1 })
-  assert.match(ds(cwd, 'program', 'status', 'held').out, /^held · paused · done 1\/4 · /)
+  assert.match(ds(cwd, 'program', 'status', 'held').out, /^held · paused · 1 of 4 parts done: 1 dossier · /)
   assert.equal(status('ready').state, 'active')
   assert.equal(status('yours').state, 'active')
   assert.deepEqual(status('plain'), { slug: 'plain', state: 'finished', done: 1, total: 1, yours: 0, ready: 0, blocked: 0 })
@@ -255,7 +255,7 @@ test('program: every line done or dropped reads finished', () => {
   assert.equal(status('dropped').state, 'finished', 'a program of dropped lines only')
   assert.equal(status('open').state, 'active')
   assert.equal(status('bare').state, 'active', 'a program with no map line is not finished')
-  assert.match(ds(cwd, 'program', 'status', 'ended').out, /^ended · finished · done 1\/1 · /)
+  assert.match(ds(cwd, 'program', 'status', 'ended').out, /^ended · finished · 1 of 1 parts done: 1 dossier · /)
 })
 
 test('program: a paused dossier line shows Paused', () => {
@@ -272,7 +272,7 @@ test('program: a paused dossier line shows Paused', () => {
     )
   mapOf(ds(cwd, 'program', 'new', 'p', 'T').out, ['O10', 'O11'])
   const text = ds(cwd, 'program', 'status', 'p').out
-  assert.match(text, /Paused \(1\)\n- O10 dossier 2026-11-14-feature · lane A · paused: vacation/)
+  assert.match(text, /Paused \(1\)\n- O10 dossier 2026-11-14-feature · paused: vacation/)
   assert.match(text, /In progress \(1\)\n- O11 dossier 2026-11-14-other/)
   assert.doesNotMatch(text.split('Paused')[0] ?? '', /O10/)
 })
@@ -362,18 +362,18 @@ test('adopt keeps the line title as the plan heading and program status shows it
   assert.equal(adopted.code, 0, adopted.err)
   assert.match(file(adopted.out), /^# Build the core\n/)
   assert.match(file(open), /^- O10 next A dossier 2026-11-14-core$/m, 'the register line stays')
-  assert.match(ds(cwd, 'program', 'status', 'p').out, /In progress \(1\)\n- O10 Build the core · lane A · plan/)
+  assert.match(ds(cwd, 'program', 'status', 'p').out, /In progress \(1\)\n- O10 Build the core · plan/)
   assert.match(file(ds(cwd, 'new', 'plain').out), /^# plain\n/, 'a dossier with no adopted line keeps the slug')
 })
 
-test('adopt refuses a wait line that waits on something other than rows', () => {
+test('adopt refuses a wait line that waits on something other than tasks', () => {
   const cwd = repo()
   const open = join(cwd, '.scratchpad/OPEN-WORK.md')
   file(open, register('- O10 done A Ship the base · a1b2c3\n- O11 wait A Vendor work · waits on a vendor quote\n- O12 wait A Gate · after O10'))
   const before = file(open)
   const refused = ds(cwd, 'new', 'vend', '--adopt', 'O11')
   assert.equal(refused.code, 1)
-  assert.match(refused.err, /O11 waits on something other than rows \(waits on a vendor quote\)/)
+  assert.match(refused.err, /O11 waits on something other than tasks \(waits on a vendor quote\)/)
   assert.equal(file(open), before)
   assert.equal(ds(cwd, 'new', 'gate', '--adopt', 'O12').code, 0, 'an after list is still allowed')
 })
@@ -415,7 +415,7 @@ test('program: an agent line closes only through its dossier, a check line close
   assert.match(ds(cwd, 'set', 'O10', 'done', 'x').err, /live dossier core/, 'with a dossier, the live-line refusal takes over')
   assert.match(
     ds(cwd, 'program', 'status', 'p').out,
-    /Done \(3\)\n- O11 Run the audit · lane check · audited\n- O12 Give the go · said go\n- O13 Old work · a1b2c3/,
+    /parts done: 1 dossier, 1 step of yours, 1 check[\s\S]*Done \(3\)\n- O11 Run the audit · check · audited\n- O12 Give the go · said go\n- O13 Old work · a1b2c3/,
     'a done line with no dossier stays counted',
   )
 
@@ -438,11 +438,8 @@ test('program: a ready agent line names the command that starts its dossier', ()
   const page = ds(cwd, 'program', 'new', 'p', 'T').out
   file(page, file(page).replace('|---|---|---|', '|---|---|---|\n| O10 | core | Core. done when it builds |\n| O11 | check |  |\n| O12 | ui |  |'))
   const text = ds(cwd, 'program', 'status', 'p').out
-  assert.match(
-    text,
-    /Ready to start \(2\)\n- O10 Build the core · lane core · start: \/dossier:plan, ds new <slug> --adopt O10 · done when it builds\n- O11 Run the audit · lane check\n/,
-  )
-  assert.doesNotMatch(text.split('Blocked')[1] ?? '', /start:/, 'a blocked line has no start hint')
+  assert.match(text, /Next \(2\)\n- O10 Build the core · start: \/dossier:plan, ds new <slug> --adopt O10 · done when it builds\n- O11 Run the audit · check\n/)
+  assert.doesNotMatch(text.split('Waiting')[1] ?? '', /start:/, 'a waiting line has no start hint')
   assert.equal(JSON.parse(ds(cwd, 'program', 'status', 'p', '--json').out).programs[0].next, 'O10 Build the core', 'next keeps its form')
 })
 
@@ -478,7 +475,7 @@ test('program: pause marks each open line paused and resume gives each its state
   assert.match(text, /^- O16 wait H Give the go · paused: the vendor is late \(program p; was next · after O10\)$/m)
   const status = ds(cwd, 'program', 'status', 'p').out
   assert.match(status, /Paused \(\d\)/)
-  assert.doesNotMatch(status, /Ready to start|In progress|Waits on you/)
+  assert.doesNotMatch(status, /Next \(|In progress|Waits on you/)
   assert.match(status, /^p · paused · /)
 
   const resumed = ds(cwd, 'program', 'resume', 'p')
@@ -541,7 +538,7 @@ test('program: add needs a brief with the result that marks it done', () => {
   assert.equal(ds(cwd, 'program', 'add', 'p', '--line', 'O10', '--brief', 'Feature works. Done when the suite passes').code, 0, 'any case')
   assert.match(
     ds(cwd, 'program', 'status', 'p').out,
-    /Ready to start \(1\)\n- O10 Build the feature · start: \/dossier:plan, ds new <slug> --adopt O10 · Done when the suite passes/,
+    /Next \(1\)\n- O10 Build the feature · start: \/dossier:plan, ds new <slug> --adopt O10 · Done when the suite passes/,
   )
 })
 
@@ -578,7 +575,7 @@ test('program: close archives a program whose lines are all done or dropped', ()
   assert.equal(file(open), before)
   assert.equal(
     ds(cwd, 'program', 'status').out,
-    'empty · active · done 0/0 · yours 0 · ready 0 · blocked 0\nkeep · active · done 0/0 · yours 0 · ready 0 · blocked 0',
+    'empty · active · 0 of 0 parts done · yours 0 · next 0 · waiting 0\nkeep · active · 0 of 0 parts done · yours 0 · next 0 · waiting 0',
   )
 
   assert.equal(ds(cwd, 'program', 'close', 'empty', 'Nothing to do').code, 0)

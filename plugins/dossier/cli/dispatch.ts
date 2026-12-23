@@ -12,14 +12,17 @@ export const COMMANDS: Record<string, Command> = {
   triage: {
     run: cmdTriage,
     usage:
-      'triage [--json] [--start]  rows that wait on you, due deferred rows, stale and out-of-shape rows, live dossiers; --start prints only due rows, out-of-shape rows and changed plans',
+      'triage [--json] [--start]  what waits on you, later work that is now due, tasks with no recent work, lines out of shape, live dossiers; --start prints only due work, lines out of shape and changed plans',
   },
   new: {
     run: cmdNew,
     usage: 'new <slug> [--branch b] [--base b] [--adopt O<N>]  folder, plan file, branch name, worklog; --adopt makes a ready register line the dossier line',
   },
-  add: { run: cmdAdd, usage: 'add "<title>" [--who A|H] [--state s] [--tail t] [--register]  a row with the next O number' },
-  set: { run: cmdSet, usage: 'set <id> <state> [tail] [--who A|H]  change a row state' },
+  add: {
+    run: cmdAdd,
+    usage: 'add "<title>" [--who A|H] [--state s] [--tail t] [--register]  a task, or with --register a line of the open-work list, with the next O number',
+  },
+  set: { run: cmdSet, usage: 'set <id> <state> [tail] [--who A|H]  change the state of a task or a line' },
   log: { run: cmdLog, usage: 'log "<note>"  a line in the worklog' },
   lint: { run: cmdLint, usage: 'lint  check the plan file' },
   check: {
@@ -31,10 +34,10 @@ export const COMMANDS: Record<string, Command> = {
   amend: { run: cmdAmend, usage: 'amend <rulings>  check the plan again by code after a ruling on each block, or after an edit' },
   anchors: { run: cmdAnchors, usage: 'anchors  one empty commit per planned commit, on the dossier branch' },
   lanes: { run: cmdLanes, usage: 'lanes [--json]  planned commits grouped by paths that do not overlap' },
-  next: { run: cmdNext, usage: 'next  the next ready agent row (exit 3: none is ready; exit 4: none left)' },
-  mission: { run: cmdMission, usage: 'mission <id>  the task file for a row' },
-  verify: { run: cmdVerify, usage: 'verify <id>  the row checks, guard checks, commit form and planned paths' },
-  done: { run: cmdDone, usage: 'done <id> [--cite "<decision>"]  mark a verified row done' },
+  next: { run: cmdNext, usage: 'next  the next ready agent task (exit 3: none is ready; exit 4: none left)' },
+  mission: { run: cmdMission, usage: 'mission <id>  the task file for a task' },
+  verify: { run: cmdVerify, usage: 'verify <id>  the checks of the task, guard checks, commit form and planned paths' },
+  done: { run: cmdDone, usage: 'done <id> [--cite "<decision>"]  mark a verified task done' },
   integrate: { run: cmdIntegrate, usage: 'integrate <lane>  rebase a lane onto the dossier branch' },
   'pack review': { run: cmdPackReview, usage: 'pack review [--base b] [--agent a]  one file for the reviewer' },
   'record review': { run: cmdRecordReview, usage: 'record review <findings>  log the verdict; a PASS sets state ship' },
@@ -48,36 +51,40 @@ export const COMMANDS: Record<string, Command> = {
   handoff: { run: cmdHandoff, usage: 'handoff  the next step for this dossier, one line per step' },
   turn: {
     run: cmdTurn,
-    usage: 'turn [--auto]  the handoff lines, then turn: go or turn: stop, then one card: line per Do card step; writes nothing',
+    usage: 'turn  the handoff lines, then turn: go or turn: stop, then one card: line per Do card step; writes nothing',
   },
   status: {
     run: cmdStatus,
     usage:
-      'status  one line per dossier: slug · stage · done/rows · next row · [H] rows that wait on the operator, or held: and its line; the dossier of this branch, else every live one, and any live dossier of the ledger of another repo whose branch, or a lane of it, this repo holds; writes nothing',
+      'status  one line per dossier: slug · stage · done/tasks · next task · [H] tasks that wait on the operator, or held: and its line; the dossier of this branch, else every live one, and any live dossier of the ledger of another repo whose branch, or a lane of it, this repo holds; writes nothing',
   },
   rows: {
     run: cmdRows,
     usage:
-      'rows --json [--session <id>]  JSON: each live dossier with its stage, counts, hold, the rows that wait on the operator and its open rows with their notes; pinned marks the one dossier that session works on, also from another repo or outside a repo; writes nothing',
+      'rows --json [--session <id>]  JSON: each live dossier with its stage, counts, hold, the tasks that wait on the operator and its open tasks with their notes; pinned marks the one dossier that session works on, also from another repo or outside a repo; writes nothing',
   },
   show: {
     run: cmdShow,
     usage:
-      'show [<slug>] --json  JSON: one dossier in full, live or archived: plan sections, checks with their last results, rows with notes, reviews, worklog, sessions; a live dossier wins a shared slug, and a full dated name picks an archived one; writes nothing',
+      'show [<slug>] --json  JSON: one dossier in full, live or archived: plan sections, checks with their last results, tasks with notes, reviews, worklog, sessions; a live dossier wins a shared slug, and a full dated name picks an archived one; writes nothing',
   },
-  ci: { run: cmdCi, usage: 'ci  wait for the CI runs of the branch tip, pushed on the branch or on the base (exit 1: a run failed)' },
+  ci: {
+    run: cmdCi,
+    usage:
+      'ci  wait for the CI runs of the branch tip, pushed on the branch or on the base (exit 1: a run failed; exit 2: the tip is not pushed, or gh failed; exit 3: a run waits for approval or has not ended)',
+  },
   path: { run: cmdPath, usage: 'path  the live dossier folder' },
   pin: { run: cmdPin, usage: 'pin --from <session> --session <session>  give the new session the dossier pin of the old one, after a /clear' },
   'program new': { run: cmdProgramNew, usage: 'program new <slug> "<title>"  the program page, .scratchpad/dossier/_programs/<slug>/PROGRAM.md' },
   'program add': {
     run: cmdProgramAdd,
     usage:
-      'program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] --brief "<goal>. done when <result>"  a register line and its map row; --line O<N> maps an existing line; an agent line finishes only through its dossier, except a check (--lane check)',
+      'program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] --brief "<goal>, because <reason>. done when <result>"  a register line and its line on the map; --line O<N> maps an existing line; an agent line finishes only through its dossier, except a check (--lane check)',
   },
   'program status': {
     run: cmdProgramStatus,
     usage:
-      'program status [<slug>] [--json]  each line of the program by group: done, dropped, in progress, waits on you, ready to start, blocked, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }, and with a slug also lines: [{ id, state?, who?, title?, tail?, lane, brief, group, slug?, name? }]; writes nothing',
+      'program status [<slug>] [--json]  each part of the program by group: done, dropped, in progress, waits on you, next, waiting, paused, later, fix the page; with several programs and no slug, one line each; --json prints { programs: [{ slug, state (active, paused or finished), done, total, yours, ready, blocked, next? }] }, and with a slug also lines: [{ id, state?, who?, title?, tail?, lane, brief, group, slug?, name? }]; writes nothing',
   },
   'program pause': {
     run: cmdProgramPause,

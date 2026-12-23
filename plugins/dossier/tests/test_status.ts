@@ -30,7 +30,7 @@ test('one waits-on-you rule: handoff, next, status and triage name the same rows
   assert.equal(next.code, 3)
   assert.deepEqual(
     (next.err.split('waits on the operator:\n')[1] ?? '')
-      .split('waits on other rows:')[0]!
+      .split('waits on other tasks:')[0]!
       .split('\n')
       .filter((line) => line.startsWith('- O'))
       .map((line) => line.split(' ')[1]),
@@ -85,14 +85,14 @@ test('status prints the stage, the count of done rows, the next agent row and th
   file(path, file(path).replace('- O2 next A', '- O2 drop A').replace('- O3 wait H', '- O3 done H'))
   assert.equal(ds(cwd, 'status').out, 'demo · plan · 2/2')
   file(path, file(path).replace(/^- O\d+ .*\n/gm, ''))
-  assert.equal(ds(cwd, 'status').out, 'demo · plan · no rows')
+  assert.equal(ds(cwd, 'status').out, 'demo · plan · no tasks')
 })
 
 test('status with no session puts the dossier of the current branch alone, and lists each live dossier on any other branch', () => {
   const cwd = repo()
   const path = planned(cwd)
   ds(cwd, 'new', 'other')
-  assert.equal(ds(cwd, 'status').out, `${DEMO}\nother · plan · no rows`)
+  assert.equal(ds(cwd, 'status').out, `${DEMO}\nother · plan · no tasks`)
   sh(cwd, 'git checkout -q -b demo')
   assert.equal(ds(cwd, 'status').out, DEMO)
   sh(cwd, 'git checkout -q -b demo-lane-2')

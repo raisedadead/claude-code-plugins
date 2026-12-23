@@ -117,8 +117,8 @@ test('a scan reports lines that are not rows, and keeps the good ones', () => {
   assert.deepEqual(
     bad.map((b) => [b.line, b.why.slice(0, 18)]),
     [
-      [11, 'row is out of shap'],
-      [12, 'not a row'],
+      [11, 'the line is out of'],
+      [12, 'not a task or line'],
     ],
   )
 })

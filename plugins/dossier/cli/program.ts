@@ -35,7 +35,7 @@ import { rowStates } from '../engine/triage.ts'
 import { statusOf } from './handoff.ts'
 import { type Args, checked, flag, setState } from './plan.ts'
 
-const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Ready to start', 'Blocked', 'Paused', 'Later', 'Fix the page'] as const
+const GROUPS = ['Done', 'Dropped', 'In progress', 'Waits on you', 'Next', 'Waiting', 'Paused', 'Later', 'Fix the page'] as const
 type Group = (typeof GROUPS)[number]
 type Line = { id: string; state?: State; who?: Who; title?: string; tail?: string; lane: string; brief: string; group: Group; slug?: string; name?: string }
 type View = {
@@ -89,7 +89,7 @@ function view(root: string, slug: string): View {
     const title = heading && heading !== dossier?.slug ? heading : row.title
     const result = row.state === 'done' || row.state === 'drop' ? undefined : RESULT.exec(line.brief)?.[0]
     const item = (...parts: string[]): string =>
-      [`- ${row.id} ${title}`, ...(line.lane ? [`lane ${line.lane}`] : []), ...parts.filter(Boolean), ...(result ? [result] : [])].join(' · ')
+      [`- ${row.id} ${title}`, ...(line.lane === CHECK_LANE ? ['check'] : []), ...parts.filter(Boolean), ...(result ? [result] : [])].join(' · ')
     const shown = { ...row, title }
     const after = needs(row)
     const open = (after ?? []).filter((id) => states.get(id) !== 'done')
@@ -99,20 +99,31 @@ function view(root: string, slug: string): View {
     else if (!after) put('Fix the page', item(`its tail is not after O<N>, O<M>: ${row.tail}`), shown)
     else if (isPaused(row)) put('Paused', item(row.tail), shown)
     else if (dossier) put('In progress', item(statusOf(root, dossier, states).split(' · ').slice(1).join(' · ')), shown)
-    else if (open.length) put('Blocked', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`), shown)
+    else if (open.length) put('Waiting', item(`waits on ${open.map((id) => `${id} ${known.get(id)?.title ?? '(in no ledger file)'}`).join(', ')}`), shown)
     else if (row.state === 'now') put('In progress', item(), shown)
     else if (waitsOnOperator(row, states)) put('Waits on you', item(), shown)
     else {
-      put('Ready to start', item(row.who === 'A' && line.lane !== CHECK_LANE ? `start: /dossier:plan, ds new <slug> --adopt ${row.id}` : ''), shown)
+      put('Next', item(row.who === 'A' && line.lane !== CHECK_LANE ? `start: /dossier:plan, ds new <slug> --adopt ${row.id}` : ''), shown)
       next ??= `${row.id} ${row.title}`
     }
   }
   const count = (name: Group): number => groups.get(name)?.length ?? 0
   const total = lines.length - count('Dropped')
   const ended = count('Done') + count('Dropped')
-  const idle = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Ready to start') === 0
+  const idle = count('Paused') > 0 && count('In progress') + count('Waits on you') + count('Next') === 0
   const state = lines.length > 0 && ended === lines.length ? 'finished' : idle ? 'paused' : 'active'
-  const summary = `${slug} · ${state} · done ${count('Done')}/${total} · yours ${count('Waits on you')} · ready ${count('Ready to start')} · blocked ${count('Blocked')}`
+  const finished = listed.filter(({ group }) => group === 'Done')
+  const kind = ({ lane, who }: Line): string => (lane === CHECK_LANE ? 'check' : who === 'H' ? 'step of yours' : 'dossier')
+  const kinds = [
+    ['dossier', 'dossiers'],
+    ['step of yours', 'steps of yours'],
+    ['check', 'checks'],
+  ].flatMap(([one, many]) => {
+    const n = finished.filter((line) => kind(line) === one).length
+    return n ? [`${n} ${n === 1 ? one : many}`] : []
+  })
+  const progress = `${count('Done')} of ${total} parts done${kinds.length ? `: ${kinds.join(', ')}` : ''}`
+  const summary = `${slug} · ${state} · ${progress} · yours ${count('Waits on you')} · next ${count('Next')} · waiting ${count('Waiting')}`
   return { slug, state, summary, groups, listed, total, next }
 }
 
@@ -131,8 +142,8 @@ function entry({ slug, state, groups, total, next }: View): object {
     done: count('Done'),
     total,
     yours: count('Waits on you'),
-    ready: count('Ready to start'),
-    blocked: count('Blocked'),
+    ready: count('Next'),
+    blocked: count('Waiting'),
     ...(next ? { next } : {}),
   }
 }
@@ -154,12 +165,12 @@ export function cmdProgramStatus(cwd: string, args: Args): string {
 }
 
 const ADD_USAGE =
-  'usage: ds program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] --brief "<goal>. done when <result>", or ds program add <slug> --line O<N> [--lane L] --brief "<goal>. done when <result>"'
+  'usage: ds program add <slug> "<title>" [--after O1,O2] [--who A|H] [--lane L] --brief "<goal>, because <reason>. done when <result>", or ds program add <slug> --line O<N> [--lane L] --brief "<goal>, because <reason>. done when <result>"'
 
 function requireResult(brief: string): void {
   if (!RESULT.test(brief))
     throw new Refusal(
-      '--brief says the goal and the result that marks it done: "<goal>. done when <result that can be measured>"; the how goes in the dossier',
+      '--brief says the goal and the result that marks it done: "<goal>, because <reason>. done when <result that can be measured>"; the how goes in the dossier',
       2,
     )
 }
@@ -200,7 +211,7 @@ export function cmdProgramAdd(cwd: string, args: Args): string {
     if (mapLines(text).some((line) => line.id === id)) throw new Refusal(`${id} is already on the map of ${slug}`)
     if (found.who === 'A' && (found.state === 'done' || found.state === 'now') && flag(args, 'lane') !== CHECK_LANE && !hasDossier(root, id))
       throw new Refusal(
-        `${id} is ${found.state} and has no dossier; a map line of an agent finishes through its dossier: start it with ds new <slug> --adopt ${id} first, or map a check with --lane ${CHECK_LANE}`,
+        `${id} is ${found.state} and has no dossier; a part that an agent does finishes through its dossier: start it with ds new <slug> --adopt ${id} first, or map a check with --lane ${CHECK_LANE}`,
       )
     requireResult(brief)
     row = found

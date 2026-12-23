@@ -85,10 +85,10 @@ export function cmdNext(cwd: string, args: Args): string {
   if (next) return formatRow(next)
   const lists = [
     waiting.length ? `waits on the operator:\n${waiting.map(formatRow).join('\n')}` : '',
-    blocked.length ? `waits on other rows:\n${blocked.map(formatRow).join('\n')}` : '',
+    blocked.length ? `waits on other tasks:\n${blocked.map(formatRow).join('\n')}` : '',
   ].filter(Boolean)
-  if (lists.length) throw new Refusal(`no agent row is ready; ${lists.join('\n')}`, 3)
-  throw new Refusal('no open row left; run ds check, then ds:ship', 4)
+  if (lists.length) throw new Refusal(`no agent task is ready; ${lists.join('\n')}`, 3)
+  throw new Refusal('no open task left; the next step is /dossier:ship', 4)
 }
 
 export function cmdMission(cwd: string, args: Args): string {
@@ -99,7 +99,7 @@ export function cmdMission(cwd: string, args: Args): string {
   const id = args._[0] ?? ''
   const text = read(dossier.file)
   const found = rowsOf(dossier).find((r) => r.id === id)
-  if (!found) throw new Refusal(`no row ${id} in ${dossier.slug}`)
+  if (!found) throw new Refusal(`no task ${id} in ${dossier.slug}`)
   const planned = plannedFor(dossier, id)
   if (found.state === 'next') setState(ledgerRoot(cwd), id, 'now')
   startLine(cwd, dossier, 'mission')
@@ -109,11 +109,11 @@ export function cmdMission(cwd: string, args: Args): string {
   const cases = edges(text).filter((e) => e.refs.some((ref) => ref === id || names.has(ref)))
   const notes = noteOf(text, id)
   const mission = [
-    `# Mission ${id}: ${row.title}`,
+    `# Task ${id}: ${row.title}`,
     '',
     `Goal of the dossier: ${section(text, 'Goal').replace(/\n+/g, ' ')}`,
     '',
-    `Row: ${formatRow(row)}`,
+    `Task: ${formatRow(row)}`,
     notes ? `\nNotes:\n${notes}\n` : '',
     `Planned commit: ${planned.subject}`,
     `Paths you may change: ${planned.paths.join(' ')}`,
@@ -178,7 +178,7 @@ export function cmdDone(cwd: string, args: Args): string {
   const dossier = workOn(cwd, args)
   guard(cwd, dossier)
   const last = [...worklog(dossier)].reverse().find((line) => line.includes(` verify ${id} `))
-  if (!last?.includes(' PASS ')) throw new Refusal(`run ds verify ${id} first, or give --cite "<decision>" for a row with no code`)
+  if (!last?.includes(' PASS ')) throw new Refusal(`run ds verify ${id} first, or give --cite "<decision>" for a task with no code`)
   const tree = workTree(cwd)
   const planned = plannedFor(dossier, id)
   const fix = commitsIn(tree, `${mergeBase(tree, headerOfText(dossier).base ?? 'main')}..HEAD`)

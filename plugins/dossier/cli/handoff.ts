@@ -99,7 +99,7 @@ export function cmdTurn(cwd: string, args: Args): string {
   const cards = [...operators.map((o) => `[H] ${o}`), ...tail('held: ').map((h) => h.split('resume: ')[1] ?? h), ...step]
   const next = tail('next: ')[0]?.split(' — ')[0]
   const closing = next === undefined && tail('close: ').length > 0 && !operators.length && landed(workTree(cwd), header(read(dossierOf(cwd, args).file)))
-  const go = !tail('held: ').length && (closing || (next !== undefined && (!operators.length || (Boolean(args.flags.auto) && next === '/dossier:build'))))
+  const go = !tail('held: ').length && (closing || (next !== undefined && (!operators.length || next === '/dossier:build')))
   return [...lines, `turn: ${go ? 'go' : 'stop'}`, ...cards.map((c) => `card: ${c}`)].join('\n')
 }
 
@@ -108,7 +108,7 @@ export function statusOf(root: string, dossier: Dossier, states: ReadonlyMap<str
   const hold = holdOf(root, dossier)
   const all = rowsOf(dossier).filter((r) => r.state !== 'drop' && r.state !== 'later')
   const held = hold ? [`held: ${hold.id} ${hold.state}`] : []
-  if (!all.length) return [...parts, 'no rows', ...held].join(' · ')
+  if (!all.length) return [...parts, 'no tasks', ...held].join(' · ')
   const done = all.filter((r) => r.state === 'done').length
   parts.push(`${done}/${all.length}`)
   if (hold) return [...parts, ...held].join(' · ')

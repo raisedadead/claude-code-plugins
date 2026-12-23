@@ -68,11 +68,11 @@ export function shapeErrors(row: Row): string[] {
   if (/\*\*|`/.test(row.title)) errors.push('title has bold or code marks')
   if (OTHER_ID.test(row.title)) errors.push('title names another ID; put it in the tail or the notes')
   if (row.state === 'later' && !trigger(row.tail))
-    errors.push('a later row needs a tail: until <YYYY-MM-DD>, after <dossier-slug> or after pr <owner/repo>#<n>')
+    errors.push('a later task or line needs a tail: until <YYYY-MM-DD>, after <dossier-slug> or after pr <owner/repo>#<n>')
   if ((row.state === 'now' || row.state === 'next' || row.state === 'wait') && NAMES_PAUSED.test(row.tail) && !isPaused(row))
-    errors.push('the tail names paused but does not start with it: a paused row is a wait row whose tail starts with paused')
+    errors.push('the tail names paused but does not start with it: a paused task or line is in wait, with a tail that starts with paused')
   if ((row.state === 'done' || row.state === 'drop') && !row.tail)
-    errors.push(`a ${row.state} row needs a tail: the ${row.state === 'done' ? 'commit or decision' : 'reason'}`)
+    errors.push(`a ${row.state} task or line needs a tail: the ${row.state === 'done' ? 'commit or decision' : 'reason'}`)
   return errors
 }
 
@@ -84,7 +84,7 @@ export function scanRows(body: string, firstLine = 1): { rows: (Row & { line: nu
     if (!text.trim()) return
     const row = parseRow(text)
     if (!row) {
-      bad.push({ line, text, why: ID_LINE.test(text) ? 'row is out of shape: - O<N> <state> <A|H> <title> · <tail>' : 'not a row' })
+      bad.push({ line, text, why: ID_LINE.test(text) ? 'the line is out of shape: - O<N> <state> <A|H> <title> · <tail>' : 'not a task or line' })
       return
     }
     for (const why of shapeErrors(row)) bad.push({ line, text, why })

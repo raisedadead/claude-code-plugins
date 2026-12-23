@@ -126,7 +126,7 @@ export function cmdRecordReview(cwd: string, args: Args): string {
     if (verdict === 'PASS') write(dossier.file, setHeader(read(dossier.file), 'state', 'ship'))
   }
   if (verdict === 'CHANGES')
-    throw new Refusal(`REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done row, or add a row for a new file or design: ${path}`)
+    throw new Refusal(`REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done task, or add a task for a new file or design: ${path}`)
   return dossier ? 'REVIEW: PASS; state is ship' : 'REVIEW: PASS'
 }
 
@@ -230,7 +230,7 @@ export function cmdClose(cwd: string, args: Args): string {
   let text = read(dossier.file)
   const all = rows(text).rows
   const open = all.filter((r) => r.state === 'now' || r.state === 'next')
-  if (open.length) throw new Refusal(`open rows; finish, defer or drop them first:\n${open.map(formatRow).join('\n')}`)
+  if (open.length) throw new Refusal(`open tasks; finish them, set them to later or drop them first:\n${open.map(formatRow).join('\n')}`)
   const target = join(dossierHome(root), '_archive', dossier.name)
   if (existsSync(target)) throw new Refusal(`${target} already exists`)
   if (!dropping) needsReview(cwd, dossier, text)

@@ -18,7 +18,7 @@ test('start prints a due later row', () => {
   const cwd = repo()
   file(join(cwd, '.scratchpad/OPEN-WORK.md'), rows('- O10 wait H Approve the deploy\n- O11 later A Re-read the spend · until 2026-11-01'))
   const out = ds(cwd, 'triage', '--start').out
-  assert.match(out, /^Deferred and now due:\n- O11 Re-read the spend \(OPEN-WORK.md; date 2026-11-01 passed\)$/)
+  assert.match(out, /^Later, now due:\n- O11 Re-read the spend \(OPEN-WORK.md; date 2026-11-01 passed\)$/)
   assert.doesNotMatch(out, NEVER)
 })
 

@@ -42,7 +42,7 @@ test('a relocated ds shares the main ledger across worktrees and keeps session p
       },
       { from: 'author', to: 'resumed' },
     )
-    assert.match(reminder ?? '', /^ds triage:\nDeferred and now due:\n- O\d+ Check deployment /)
+    assert.match(reminder ?? '', /^ds triage:\nLater, now due:\n- O\d+ Check deployment /)
     assert.deepEqual(pins('resumed'), ['feature'])
     const closed = invoke(main, 'resumed', 'close', 'stopped before deployment')
     assert.equal(closed.code, 0, closed.err)
