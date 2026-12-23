@@ -18,6 +18,7 @@ Discovery is the long part of the work, and it comes before the plan text. A sur
 - Each fact in the plan carries its probe: the command and its result, or a `path:line`. A fact with no probe stays out of the plan.
 - Run each command the plan hands out, a check or a step of a row, before it goes in: with `--help`, as a dry run, or on a sample.
 - The row list is the build order. Put each row after the rows it needs, and name them in its tail as `after O<N>`: `ds next` hands out only a ready agent row (FORMAT.md, Rows). Put each operator row as late as the first row that needs it allows.
+- A check that waits for a trial, such as a week of use, is not a row. When the trial starts, add it to the register: `ds add "<title>" --register --state later --tail "until <YYYY-MM-DD>"`, with the day the trial ends. The dossier closes without it.
 
 ## Steps
 

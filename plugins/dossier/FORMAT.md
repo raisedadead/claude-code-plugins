@@ -56,6 +56,7 @@ The ledger lives in the main checkout. A `ds` command run in a linked worktree r
 - When no reviewer record matches, a PASS still holds after a small edit if all of this is true: it is the newest reviewer record of the branch and names the same base (`origin/main` is read as `main`); the diff from its tree to the tip's tree has 20 lines or fewer, additions and deletions together; that diff has no submodule commit, binary file (also one that a gitattribute marks as text), empty file, changed mode, new symlink or new executable; and the branch has no security-reviewer record, or the newest one that matches the tip is a PASS. If git cannot read the old tree, the PASS does not hold.
 - A paused row is a `wait` row whose tail starts with `paused`. `ds set` and `ds add` refuse a `now`, `next` or `wait` row whose tail names `paused` anywhere else, and `ds triage` lists one written by hand under `Out of shape`.
 - A `later` tail is one of `until <YYYY-MM-DD>`, `after <dossier-slug>` or `after pr <owner>/<repo>#<n>`. `ds add --state later` and `ds set <id> later` with no tail write `until <tomorrow>`, the UTC date after today, so the row comes due the next day; `ds set` on a row that is already `later` keeps its tail.
+- A check that waits for a trial is a `later` line of the register with `until <the day the trial ends>`, not a row of a dossier or a map line. No command enforces this.
 - `ds add` gives each row its number from `~/.local/state/ds/next-id`, under a lock, and never at or below the highest O number in the repo's ledger files.
 
 ## DOSSIER.md
