@@ -27,6 +27,8 @@ What it checks, deterministically:
 - **description** — present, ≤ 1024 chars, carries a `Use when` / `Invoke when` trigger clause, and reads third-person (a first-person `I …` is flagged).
 - **body** — under the 500-line budget (a warning fires past 400).
 - **reference depth** — every bundled file (`reference/…`, `scripts/…`) stays one level deep; a file nested deeper is a `WARN`, so the run still exits 0 and the rule is yours to hold.
+- **YAML safety** — an unquoted frontmatter value that opens with a YAML indicator or holds a colon and a space is a `FAIL`: wrap it in single quotes.
+- **shared triggers** — a double-quoted trigger phrase that another skill in the same folder also uses is a `WARN`. It is checked when you pass a directory, and by the hook.
 
 ## The loop
 
@@ -44,7 +46,7 @@ Three things stay judgement calls. Before you write, read `reference/writing-for
 
 ## Verification
 
-Done = `lint-skill <path>` exits 0 **and** you have read the change against all three references. The exit code is the gate; the checklists are the judgement.
+Done = `lint-skill <path>` exits 0 **and** you have read the change against `anatomy.md` and `failure-modes.md`. The exit code is the gate; the checklists are the judgement.
 
 After an Edit or Write of a `skills/<name>/SKILL.md`, whetstone's PostToolUse hook runs the lint without the nesting-depth check and adds its lines as a reminder.
 

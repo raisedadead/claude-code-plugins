@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { verify, type Workflow } from './research.ts'
-import { checkCall, checkEvidence, getRole } from './roles.ts'
+import { checkCall, checkEvidence, getRole, roleIds } from './roles.ts'
 
 type Model = { provider: string; id: string; name?: string }
 type Stream = (model: Model, context: unknown, options?: unknown) => unknown
@@ -164,10 +164,22 @@ export default function register(pi: Pi, Agent: AgentClass, workflow: Workflow):
     label: 'Whetstone specialist',
     exposure: 'model-only',
     description:
-      'Give a namespaced Whetstone role a self-contained mission. Supply an absolute scratch evidence path for checks and reviews. For one correction, repeat role and evidence with the returned resume handle.',
+      'Run one Whetstone specialist in a fresh context and return its reply. It sees only the mission, not this conversation. Reviewer and security-reviewer review a diff, plan-checker checks a plan, gatherer answers one question with sources, whetstone-doubter looks for where a design breaks, and whetstone-grounder checks claims again. The result holds the reply, the evidence path and, on a first call, a resume handle for one correction.',
     parameters: {
       type: 'object',
-      properties: { role: text, mission: text, evidence: text, resume: text },
+      properties: {
+        role: { type: 'string', enum: [...roleIds], description: 'The full role name.' },
+        mission: {
+          ...text,
+          description: 'Everything the specialist needs: the question or task, the paths and the commits. With resume, the correction.',
+        },
+        evidence: {
+          ...text,
+          description:
+            'Absolute path of the one file it may write, in an existing scratch directory. Required for reviewer, security-reviewer and plan-checker.',
+        },
+        resume: { ...text, description: 'The handle from an earlier call. Works once, with the same session, role, evidence and model.' },
+      },
       required: ['role', 'mission'],
       additionalProperties: false,
     },
@@ -180,14 +192,15 @@ export default function register(pi: Pi, Agent: AgentClass, workflow: Workflow):
     name: 'whetstone_verify_claims',
     label: 'Whetstone claim verification',
     exposure: 'model-only',
-    description: 'Gather claims for a question, or supply claims and their sources. Independent grounders verify each batch.',
+    description:
+      'Check claims against their own sources with independent grounders. Pass claims to check them, or only a question to gather claims first. Each claim returns as CONFIRMED, UNSUPPORTED, CONTRADICTED, SOURCE-DEAD or UNRULED. UNRULED means nobody checked it, which includes every web source when web_fetch is not active.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        question: text,
-        scouts: count,
-        batch: count,
+        question: { ...text, description: 'The question the claims answer. Required when claims is empty.' },
+        scouts: { ...count, description: 'Gatherers to start when there are no claims. Default 2, at most 4.' },
+        batch: { ...count, description: 'Claims for each grounder. Default 5, at most 10.' },
         claims: {
           type: 'array',
           items: {

@@ -1,6 +1,6 @@
 # Adversarial reviewer prompt
 
-The prompt handed to the fresh-context subagent in step 3. Fill the artifact and contract; change nothing else. The framing ("where does this break", not "is this good") is load-bearing — a "rate this plan" prompt invites agreement.
+The prompt handed to the fresh-context helper in step 3. Fill the artifact and contract; change nothing else. The framing ("where does this break", not "is this good") is load-bearing — a "rate this plan" prompt invites agreement.
 
 ```
 You are an adversarial design reviewer. You have NO context beyond what is below —
@@ -26,7 +26,8 @@ Rules:
 - Then the single sharpest failure, then others in priority order.
 - Each finding: one line — the trigger, and the consequence. No fixes, no praise.
 - If you genuinely find nothing, say
-  "DOUBT: NO FAILURE FOUND" and stop — do not manufacture nits to look thorough.
+  "DOUBT: NO FAILURE FOUND", list any missing piece or unchecked assumption
+  under Caveats, and stop — do not manufacture nits to look thorough.
 
 DONE: the first line is DOUBT: FAILURES or DOUBT: NO FAILURE FOUND.
 ```

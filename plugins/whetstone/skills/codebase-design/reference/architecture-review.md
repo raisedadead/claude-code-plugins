@@ -13,7 +13,7 @@ Surface architectural friction and propose **deepening opportunities**: refactor
 
 Read the project's domain glossary (`GLOSSARY.md`) and any ADRs in the area you're touching first.
 
-Then spawn a sub-agent to walk the codebase. Don't follow rigid heuristics; explore organically and note where you experience friction:
+Then walk the code in scope and note where you meet friction. Send a helper only for a survey too wide or too slow to read here, and ask it for `path:line` evidence. Questions that find friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow**, with an interface nearly as complex as the implementation?
@@ -39,7 +39,7 @@ Render it with the `whetstone:html-report` skill to `architecture-review.html` i
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the candidate (_"contradicts ADR-0007, but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
-Do NOT propose interfaces yet. After the report is rendered, ask the user which candidate to explore, as one Decide card in the format of the `grill` skill.
+Leave interfaces for step 3: the user picks the candidate first. After the report is rendered, ask the user which candidate to explore, as one Decide card in the format of the `grill` skill.
 
 ### 3. Grilling loop
 

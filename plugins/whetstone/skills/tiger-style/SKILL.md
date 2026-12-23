@@ -51,9 +51,9 @@ A later section only wins if its value parses. `max_line_length = 0` in the more
 
 1. Nothing declared → 100 columns, and exceeding it only **nags**.
 
-The distinction is the point: a line over a limit that the repo stated exits 1, and a line over the fallback exits 2. The env var carries whetstone's own prefix rather than a `DOSSIER_` one — this is whetstone's behaviour, and it must be configurable by someone who has never installed the dossier plugin.
+The distinction is the point: a line over a limit that the repo stated exits 1, and a line over the fallback exits 2.
 
-Prose and data formats are skipped outright by suffix — `.md`, `.markdown`, `.rst`, `.txt`, `.json`, `.jsonl`, `.csv`, `.tsv`, `.svg`, `.lock`, `.snap` — and by exact name: `go.sum`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`. A column limit describes a statement, not a record.
+Prose and data formats are skipped outright by suffix — `.md`, `.markdown`, `.rst`, `.txt`, `.json`, `.jsonl`, `.csv`, `.tsv`, `.svg`, `.lock`, `.snap` — and by exact name: `go.sum` and `pnpm-lock.yaml`. A column limit describes a statement, not a record.
 
 The name list carries only the lockfiles the suffix list misses. `pnpm-lock.yaml` is generated and `.github/workflows/ci.yaml` is written by hand, so skipping every `.yaml` to reach the first is not on offer. Both lists are literal, not a guess at what looks generated: a lockfile named anything else — `gradle.lockfile`, say — is measured like source, and one of its added lines over a declared limit exits 1.
 

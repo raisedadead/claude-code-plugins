@@ -81,13 +81,16 @@ if (!claims.length) {
     Array.from(
       { length: scouts },
       (_, i) => () =>
-        agent(`QUESTION: ${question}\nSearch angle: ${angles[i % angles.length]}. Return every claim relevant to the question.`, {
-          label: `gather:${i + 1}`,
-          phase: 'Gather',
-          schema: CLAIMS,
-          agentType: 'whetstone:gatherer',
-          model: 'sonnet',
-        }),
+        agent(
+          `QUESTION: ${question}\nSearch angle: ${angles[i % angles.length]}. Return the claims that an answer to the question rests on, and leave out side facts.`,
+          {
+            label: `gather:${i + 1}`,
+            phase: 'Gather',
+            schema: CLAIMS,
+            agentType: 'whetstone:gatherer',
+            model: 'sonnet',
+          },
+        ),
     ),
   )
   const seen = new Set()
@@ -119,12 +122,15 @@ const ruled = await parallel(
     const list = batch
       .map((c, i) => `${i + 1}. CLAIM: ${c.claim}\n   SOURCE: ${c.source}${c.date ? ` (dated ${c.date})` : ''}${c.primary ? ' (primary)' : ''}`)
       .join('\n')
-    return agent(`${question ? `QUESTION: ${question}\n` : ''}Verify each claim against its cited source. Rule on every id.\n${list}`, {
-      label: `verify:batch ${b + 1}`,
-      phase: 'Verify',
-      schema: VERDICTS,
-      agentType: 'whetstone:whetstone-grounder',
-    }).then((result) => {
+    return agent(
+      `${question ? `QUESTION: ${question}\n` : ''}Verify each claim against its cited source. Rule on each id whose source you checked. Leave out an id you could not check, and name it in gaps with the reason.\n${list}`,
+      {
+        label: `verify:batch ${b + 1}`,
+        phase: 'Verify',
+        schema: VERDICTS,
+        agentType: 'whetstone:whetstone-grounder',
+      },
+    ).then((result) => {
       gaps.push(...((result && result.gaps) || []))
       return batch.map((c, i) => {
         const v = ((result && result.verdicts) || []).find((x) => x.id === i + 1 && String(x.quote || '').trim())

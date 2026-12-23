@@ -1,6 +1,6 @@
 ---
 name: doubt-pass
-description: Adversarial doubt cycle on a plan or design before any code exists — distinct from post-hoc code review. Use when the user asks to doubt this, stress-test a design before building it, poke holes in a plan, find the flaw in an approach, or before committing to a non-trivial architecture or design decision.
+description: Adversarial doubt cycle on a plan or design before any code exists — distinct from post-hoc code review. Use when the user asks to doubt or stress-test a plan or a design, or before a design decision that is costly to reverse.
 ---
 
 # doubt-pass — break the plan before you build it
@@ -9,7 +9,7 @@ The cheapest bug is the one caught before the code exists. A fresh-context revie
 
 ## When to use
 
-- Before a non-trivial architecture or design decision.
+- Before a design decision that is costly to reverse.
 - The user asks for a plan to be stress-tested, holes poked, a second opinion — while it is still a plan, no diff yet.
 
 Neighbours: `/code-review` needs a diff that already exists; `whetstone:grill` interviews _you_ for requirements. This one sends a fresh agent at an artifact.
