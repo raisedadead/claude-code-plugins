@@ -15,7 +15,7 @@ It runs only in that folder, because Atuin stores what an agent reads in any oth
 
 ## Before proposing a change
 
-Check [`RESEARCH.md`](./RESEARCH.md) §D first. Several obvious-looking improvements here were already made, deliberately, in the other direction. A gap you spot may be a decision you cannot see the reason for.
+Check [`RESEARCH.md`](./RESEARCH.md) §D first. Several obvious-looking improvements here were already made, deliberately, in the other direction. A gap you spot may be a decision you cannot see the reason for. A row there is a factor, not a limit: when its reason no longer holds, say so and propose the change.
 
 The standing example: the commit SHA is the version, so both `plugin.json` files ship without a `version` key and stay that way. See D1. The repo cuts no releases; the `CHANGELOG.md` files keep the history to 2026-10-11 (D46).
 
