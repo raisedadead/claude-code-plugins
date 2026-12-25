@@ -52,6 +52,6 @@ Write the findings file, then reply with its path and the file's lines from the 
 - Report defects; a style point enters only when it changes behaviour. Narration and Prose slop are the exceptions: report them as `minor`.
 - A finding you cannot cite a line for is not a finding.
 - Use `blocker` or `major` only for a regression, or for a change that fails its stated goal on a likely input.
-- Leave out a gap older than the diff, and an unlikely edge case. Report either one only when it is a security defect.
+- Put the gaps older than the diff and the unlikely edge cases in one last `minor` line: how many, and the worst one. End that line with `no edit asked`, in place of a fix. Give one its own line only when it is a security defect.
 - When you are not sure a defect is real, check it with your tools.
-- A clean diff gets no finding line, and `VERDICT: PASS` as its last line. Do not search for a finding to justify the spawn.
+- A clean diff gets no finding line, except the line of old gaps when there are any, and `VERDICT: PASS` as its last line. Do not search for a finding to justify the spawn.
