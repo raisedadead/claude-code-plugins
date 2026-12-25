@@ -7,7 +7,7 @@ An agent will happily report success it cannot demonstrate. These two plugins ma
 | Plugin        | What it does                                                                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **dossier**   | One plan file per piece of work, and a `ds` command for every step that gives the same result each time: the lint, the baseline, the checks, the commits, the hand-off. A model does the judgement. |
-| **whetstone** | Per-task craft — a flaky-test rate, lint of changed TypeScript lines, diagnosis, doubt review, grilling, research and HTML reports, skill lint, column budget. Skill lint, column budget and HTML report end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment. |
+| **whetstone** | Per-task craft — a flaky-test rate, lint of changed TypeScript lines, diagnosis, doubt review, grilling, research and HTML reports, skill lint, column budget. Skill lint, column budget, HTML report and anti-slop end in a script's exit code; the flaky-test rate is computed and printed, and sets no exit code; doubt review, grilling, diagnosis and the research verdicts are model-judgment. |
 
 whetstone works alone, in any repo. dossier is built for the author's own rig: it names whetstone's agents and the rig's tools, and does not fall back when one is missing ([ADAPTERS.md](./plugins/dossier/ADAPTERS.md)).
 
@@ -35,7 +35,7 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 
 | Command             | What it does                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `/dossier:plan`     | Opens a dossier and writes its plan with you: goal, scope, decisions, tasks, checks, commits, and a map with dates. One fresh agent checks a plan with a risky step, and the author rules on each block. |
+| `/dossier:plan`     | Opens a dossier and writes its plan with you: goal, scope, decisions, tasks, checks, commits, and a map with dates. One fresh agent checks a plan with a risky step or a step of yours, and the author rules on each block. |
 | `/dossier:build`    | Builds the tasks of a ready plan, one after the other, each in its planned commit. It goes on until the work is done or needs you.        |
 | `/dossier:ship`     | One review of the branch, the fixup commits folded into the planned commits, the landing, then the CI watch.                         |
 | `/dossier:close`    | Closes the dossier, moves the waiting and later tasks to the register, and archives the folder.                                               |
@@ -90,7 +90,7 @@ The checks that stop a step are `ds` commands, which exit 1 when the step before
 
 | Doc                                          | What is in it                                                                    |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| [ARCHITECTURE.md](./ARCHITECTURE.md)         | The tenet, priorities, enforcement map, testing standard, how this evolves, lineage |
+| [ARCHITECTURE.md](./ARCHITECTURE.md)         | The tenet, priorities, enforcement map, testing standard, how this improves, lineage |
 | [PORTABILITY.md](./PORTABILITY.md)           | Illustrated guide to host adapters, session pins, review evidence and close       |
 | [RESEARCH.md](./RESEARCH.md)                 | Decisions with rejected alternatives, facts with a recheck trigger, open strides |
 | [CREDITS.md](./CREDITS.md)                   | The people and projects whose work is in these plugins                           |
