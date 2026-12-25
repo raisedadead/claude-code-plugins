@@ -307,6 +307,32 @@ test('writes no control or text-direction character but the newline to the termi
   })
 })
 
+test.skipIf(!ready)('stops with one clean line when the target is a directory', () => {
+  scratch((root) => {
+    const source = join(root, 'in.md')
+    const target = join(root, 'out\u001b[2J.html')
+    writeFileSync(source, '# T\n')
+    mkdirSync(target)
+    const result = render(source, target)
+    assert.equal(result.status, 73, result.stderr)
+    assert.equal(result.stderr, `html-report: cannot replace ${join(root, 'out[2J.html')}\n`)
+  })
+})
+
+test.skipIf(!ready)('writes no control or text-direction character of a path to the terminal when it succeeds', () => {
+  scratch((root) => {
+    const source = join(root, 'in\u001b[31m\u202e.md')
+    const target = join(root, 'out\u001b[2J\u202e.html')
+    writeFileSync(source, '# T\n\nThe O12 row waits.\n\n```mermaid\nflowchart LR\n  A --> B\n```\n')
+    const result = render(source, target)
+    assert.equal(result.status, 0, result.stderr)
+    assert.ok(existsSync(target))
+    assert.ok(result.stdout.startsWith(`wrote ${join(root, 'out[2J.html')} (`), JSON.stringify(result.stdout))
+    assert.ok(result.stdout.includes(`figures: ${join(root, 'out[2J.figures')} (1)`), JSON.stringify(result.stdout))
+    assert.ok(result.stderr.includes(`(${join(root, 'in[31m.md')} lines 3)`), JSON.stringify(result.stderr))
+  })
+})
+
 test.skipIf(!ready)('draws an HTML label as valid XML and takes the alt text from the diagram', () => {
   scratch((root) => {
     const source = join(root, 'label.md')

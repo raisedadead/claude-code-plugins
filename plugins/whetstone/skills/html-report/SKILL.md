@@ -21,6 +21,7 @@ The first run installs the pinned renderer (`marked`, `mermaid`, `playwright-cor
 | 1    | a Mermaid diagram did not parse: `diagram <n> ("<first line>"): <error>`; the target holds no HTML |
 | 64   | usage error, or the markdown cannot be read                                                        |
 | 69   | the browser is missing or did not start, or the install failed; the markdown stays                 |
+| 73   | the target cannot be replaced, such as a directory                                                 |
 
 For a missing or broken browser, the error line ends with the command to run. When the host blocks the browser's sandbox, the line says so and names no command.
 

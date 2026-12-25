@@ -13,8 +13,12 @@ type Playwright = { chromium?: Chromium }
 
 const SKILL = resolve(import.meta.dirname, '..')
 
+function print(stream: NodeJS.WriteStream, line: string): void {
+  stream.write(`${line.replace(/\p{Bidi_Control}|[^\P{Cc}\n]/gu, '')}\n`)
+}
+
 function stop(code: number, message: string): never {
-  process.stderr.write(`html-report: ${message.replace(/\p{Bidi_Control}|[^\P{Cc}\n]/gu, '')}\n`)
+  print(process.stderr, `html-report: ${message}`)
   process.exit(code)
 }
 
@@ -27,7 +31,7 @@ function playwrightCli(dir: string): string {
 }
 
 function install(dir: string): void {
-  process.stderr.write(`html-report: installing the renderer into ${dir} (first run only)\n`)
+  print(process.stderr, `html-report: installing the renderer into ${dir} (first run only)`)
 
   const packages = spawnSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], {
     cwd: dir,
@@ -78,7 +82,11 @@ try {
 
 if (!has(markedModule, 'Marked') || !playwright.chromium || !existsSync(script)) stop(69, incomplete)
 
-rmSync(target, { force: true })
+try {
+  rmSync(target, { force: true })
+} catch {
+  stop(73, `cannot replace ${target}`)
+}
 
 const browser = await playwright.chromium.launch({ chromiumSandbox: true }).catch((error: Error) => {
   return stop(69, browserFailure(error.message, playwrightCli(deps)))
@@ -98,13 +106,14 @@ try {
   rmSync(shots, { recursive: true, force: true })
   if (figures.length) mkdirSync(shots)
   for (const [i, figure] of figures.entries()) await figure.screenshot({ path: join(shots, `figure-${i + 1}.png`) })
-  process.stdout.write(`wrote ${target} (${Math.round(statSync(target).size / 1024)} KB)\n`)
-  if (figures.length) process.stdout.write(`figures: ${shots} (${figures.length}); read each one\n`)
+  print(process.stdout, `wrote ${target} (${Math.round(statSync(target).size / 1024)} KB)`)
+  if (figures.length) print(process.stdout, `figures: ${shots} (${figures.length}); read each one`)
   const labels = new Map<string, Set<number>>()
   for (const { line, text } of workingLabels(markdown)) labels.set(text, (labels.get(text) ?? new Set()).add(line))
   for (const [text, lines] of labels) {
-    process.stderr.write(
-      `html-report: "${text}" (${source} lines ${[...lines].join(', ')}) looks like a working label; name the thing by what it does, or define it\n`,
+    print(
+      process.stderr,
+      `html-report: "${text}" (${source} lines ${[...lines].join(', ')}) looks like a working label; name the thing by what it does, or define it`,
     )
   }
 } catch (error) {
