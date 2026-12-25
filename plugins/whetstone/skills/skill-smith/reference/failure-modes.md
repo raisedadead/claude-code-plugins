@@ -1,6 +1,6 @@
 # Skill failure modes
 
-Six ways a skill rots, from Matt Pocock's writing-for-agents, which [writing-for-agents.md](writing-for-agents.md) carries in full. `lint-skill` catches only a part of Sprawl: it warns on a body over 400 lines and fails one over 500. Read for the rest by hand.
+Six ways a skill rots. [writing-for-agents.md](writing-for-agents.md) explains each in full. `lint-skill` catches only a part of Sprawl: it warns on a body over 400 lines and fails one over 500. Read for the rest by hand.
 
 | Mode                     | What it looks like                                                                 | Catch it by                                                                   |
 | ------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |

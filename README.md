@@ -57,7 +57,7 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 | `/whetstone:anti-slop`        | exit 1 on an anti-slop finding on a changed TS/JS line |
 | `/whetstone:research-report`  | every claim gets a verdict or `UNRULED`       |
 
-The other whetstone skills are methods with no computed gate: `grill`, `diagnose`, `prototype`, `domain-modeling` and `codebase-design`. They are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) under its MIT licence; [THIRD_PARTY_NOTICES.md](./plugins/whetstone/THIRD_PARTY_NOTICES.md) lists each file. whetstone also ships the `verify-claims` workflow and the `gatherer`, `plan-checker`, `reviewer`, `security-reviewer`, `whetstone-grounder` and `whetstone-doubter` agents. The operator's rig holds each of them to a read-only shell and scratch-only writes. The verdicts are model-judgment.
+The other whetstone skills are methods with no computed gate: `grill`, `diagnose`, `prototype`, `domain-modeling` and `codebase-design`. whetstone also ships the `verify-claims` workflow and the `gatherer`, `plan-checker`, `reviewer`, `security-reviewer`, `whetstone-grounder` and `whetstone-doubter` agents. The operator's rig holds each of them to a read-only shell and scratch-only writes. The verdicts are model-judgment.
 
 whetstone also ships its scripts as commands on the Bash tool's `PATH` while it is enabled: `lint-skill`, `flake-runner <N> <results.json> <cmd...>` (reruns a test and prints its flakiness rate), `tiger-check <repo>` (column budget of the lines a commit adds), `claim-check <path>...` (prose asserting enforcement that names nothing checkable), `html-report <report.md> <report.html>` and `anti-slop --base <ref>` (anti-slop's oxlint rules on the TS/JS lines a change adds).
 
@@ -93,7 +93,8 @@ The checks that stop a step are `ds` commands, which exit 1 when the step before
 | [ARCHITECTURE.md](./ARCHITECTURE.md)         | The tenet, priorities, enforcement map, testing standard, how this evolves, lineage |
 | [PORTABILITY.md](./PORTABILITY.md)           | Illustrated guide to host adapters, session pins, review evidence and close       |
 | [RESEARCH.md](./RESEARCH.md)                 | Decisions with rejected alternatives, facts with a recheck trigger, open strides |
-| [INSPIRATIONS.md](./INSPIRATIONS.md)         | Sources we borrow from, what we refused from each, and when we last looked       |
+| [CREDITS.md](./CREDITS.md)                   | The people and projects whose work is in these plugins                           |
+| [INSPIRATIONS.md](./INSPIRATIONS.md)         | What we took and refused from each source, and when we last looked               |
 | [FORMAT.md](./plugins/dossier/FORMAT.md)     | The dossier file shapes                                                          |
 | [ADAPTERS.md](./plugins/dossier/ADAPTERS.md) | What dossier expects from the author's rig                                       |
 

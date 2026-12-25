@@ -16,7 +16,7 @@ description: <what it does> + Use when <trigger phrases>.
 
 ## Body section order
 
-A reliable default, adapted from Anthropic's skill-anatomy guidance:
+A reliable default:
 
 1. **Overview** — one or two sentences: what this does and why.
 1. **When to use** — the situations that should trigger it, in prose.

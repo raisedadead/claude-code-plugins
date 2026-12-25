@@ -9,8 +9,9 @@ Docs live at the repository root, which is not shipped to the install path — t
 - [README](https://github.com/raisedadead/claude-code-plugins/blob/main/README.md) — install, commands, done-when table
 - [ARCHITECTURE.md](https://github.com/raisedadead/claude-code-plugins/blob/main/ARCHITECTURE.md) — priorities, tenets, verdict grammar, testing standard
 - [RESEARCH.md](https://github.com/raisedadead/claude-code-plugins/blob/main/RESEARCH.md) — decisions and their rejected alternatives
+- [CREDITS.md](https://github.com/raisedadead/claude-code-plugins/blob/main/CREDITS.md) — the people and projects whose work is here
 
 Local to this plugin:
 
 - [CHANGELOG.md](./CHANGELOG.md)
-- [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) — files adapted from mattpocock/skills, and anti-slop's install skill copied from dmmulroy/anti-slop, both MIT
+- [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) — the licence of each copied file, or where its text is

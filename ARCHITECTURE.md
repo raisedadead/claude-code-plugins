@@ -50,7 +50,7 @@ One piece of work is one plan file: `.scratchpad/dossier/<date>-<slug>/DOSSIER.m
 
 **Honesty > Recoverability > Leverage. In that order.**
 
-Borrowed from TigerBeetle's TIGER_STYLE, which opens by declaring "safety, performance, and developer experience. In that order." A stated ordering settles arguments before they start.
+A stated ordering settles arguments before they start.
 
 - **Honesty** — never claim enforcement we do not have. A gate that is opt-in, default-off, or advisory is not a gate; say so. A verdict parsed from a model is model-judgment, not computation; label it.
 - **Recoverability** — the ledger must survive a crash, a compaction, and a lost session. Steps that buy resumability are paid for without argument.
@@ -110,7 +110,7 @@ Every gate ends in one of these signals. The enforcement column is the honesty t
 
 1. **Deterministic over discretionary.** Where a number exists, use the number. A flake is a computed rate, a verified row is an exit code.
 1. **Honest enforcement labels.** Every rule is tagged `code` or `model-judgment`. Parsed is not computed. The verdict grammar above is the ledger of these labels.
-1. **First principles, subtract first.** Before a change adds anything, ask what it is for, what breaks without it, and what can go. Take the first rung that holds: delete > simplify > optimise > automate. "It may be done" is an allowed answer: when no rung is owed, stop. New code runs a finer ladder, from ponytail.dev — skip it, reuse an existing pattern, stdlib, the native platform, an installed dependency, a one-liner, then minimal new code with one test when it has logic. The verb budget is the first instance: the default answer to a new operator verb is no. Enforcement: model-judgment, parsed — the whetstone `doubt-pass` subtraction pass returns a `SUBTRACT:` line in `/dossier:plan` on a plan of 3 or more commits, and the lead takes each cut that leaves the Goal and Scope whole and logs it. The operator rules only on a cut that removes something they asked for.
+1. **First principles, subtract first.** Before a change adds anything, ask what it is for, what breaks without it, and what can go. Take the first rung that holds: delete > simplify > optimise > automate. "It may be done" is an allowed answer: when no rung is owed, stop. New code runs a finer ladder — skip it, reuse an existing pattern, stdlib, the native platform, an installed dependency, a one-liner, then minimal new code with one test when it has logic. The verb budget is the first instance: the default answer to a new operator verb is no. Enforcement: model-judgment, parsed — the whetstone `doubt-pass` subtraction pass returns a `SUBTRACT:` line in `/dossier:plan` on a plan of 3 or more commits, and the lead takes each cut that leaves the Goal and Scope whole and logs it. The operator rules only on a cut that removes something they asked for.
 1. **Wire, don't merge.** Composition routes, never fusion. whetstone runs with no sibling; dossier names the whetstone agent at each step that needs one.
 1. **Assert the negative space.** Prove a gate fails when it should, not only that it passes when it should. A test that was never red proves nothing. Enforcement: model-judgment; no code checks that a test failed first (D89).
 1. **Bound every loop.** A plan that needs a plan check gets one, and each review fix that adds a file or a design gets one. Doubt-pass caps at three cycles. `/dossier:build` builds tasks until `ds next` exits 3 (no agent task is ready: the tasks left wait on the operator or on other tasks) or 4 (no task is left). A dossier turn then starts the next step only on `turn: go` from `ds turn` (no ready task waits on the operator, though the build step starts beside one, and the dossier is not held), and only while no `ds` exit 3 stands, the last `ds` command did not fail and no Decide card is open (`plugins/dossier/TURN.md`). `ds ci` runs again once for a run that has not ended, then the turn ends. A task that fails `ds verify` twice in the same way gets a new diagnosis, and becomes `wait` when that fails too. Any new loop states its bound.
@@ -151,6 +151,8 @@ A decision is finished when a later session, holding none of the context, stops 
 The ledger format has the same gap: a dossier's constraints and rejected options go quiet when it is archived — readable if you go looking, invisible if you do not. **The plugins do not yet close this.** It is an open stride in `RESEARCH.md`, labelled unimplemented rather than described as though it works. The shape it wants: decisions survive their dossier, surface at session start beside the `ds triage --start` output, and — where a rejected alternative is mechanically detectable — a re-adoption attempt is caught by a run, the way a guard check catches a broken invariant at `ds verify`.
 
 ## Lineage
+
+[`CREDITS.md`](./CREDITS.md) — every person and project whose work is here, one row each, and the one place that credits them. A new source gets its row there in the commit that brings it in.
 
 [`INSPIRATIONS.md`](./INSPIRATIONS.md) — one row per source: what we took, what we refused and why, and the date we last looked. Each re-read stamps it, so "we are still current" carries a date instead of a feeling. It also holds the adoption order: native or built-in first, absorb second, third-party last and by default never.
 

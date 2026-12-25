@@ -1,6 +1,6 @@
 # Doubt protocol
 
-The five steps, in full. Adapted from Addy Osmani's doubt-driven-development.
+The five steps, in full.
 
 ## 1. CLAIM
 
