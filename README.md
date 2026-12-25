@@ -80,7 +80,7 @@ Each plugin ships one hook module, and neither stops a tool call or a turn.
 | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | session-start triage     | dossier   | Adds the output of `ds triage --start` as context at start, after `/clear` and on resume; nothing when it has nothing to show. It skips a compaction. |
 | pin transfer             | dossier   | After `/clear`, gives the new session the dossier pin of the old one, before triage. |
-| skill lint reminder      | whetstone | After an Edit or Write of `skills/<name>/SKILL.md`, adds the `lint-skill` findings for that file as context.                       |
+| skill lint reminder      | whetstone | After an Edit or Write of `skills/<name>/SKILL.md`, adds the `lint-skill` findings for that file as context; the first such edit of a session, and of each helper, also gets a line that points to `skill-smith`'s writing guide. |
 
 Under managed settings, `managed-mcp.json` or a Team or Enterprise `/login`, Claude Code's built-in guard `sec-default` does not run a user-installed mod's `classic.*` hooks, so none of these hooks runs. `/plugin` shows a note on the plugin. See RESEARCH.md F46.
 

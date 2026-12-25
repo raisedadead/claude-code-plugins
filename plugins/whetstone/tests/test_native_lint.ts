@@ -7,7 +7,7 @@ import { afterAll, test } from 'vitest'
 import type { Handler, Host } from '../native/lint.ts'
 import omp from '../native/omp.ts'
 import pi from '../native/pi.ts'
-import { skillLintCases } from './skill-lint.contract.ts'
+import { guidePointer, skillLintCases } from './skill-lint.contract.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'native lint-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -36,7 +36,8 @@ for (const [host, handle] of Object.entries({ omp: load(omp), pi: load(pi) })) {
       const skills = join(cwd, 'skills')
       const before = priorContext ? [...content, { type: 'text', text: priorContext }] : content
       const structuredContent = host === 'pi' ? { previous: true } : undefined
-      for (const { files, operation, path, finding, excludes } of steps) {
+
+      for (const { files, operation, path, finding, excludes, pointer, session = 'first' } of steps) {
         const target = relative('/w', path)
         const absolute = join(cwd, target)
         for (const [file, text] of Object.entries(files)) put(join(cwd, relative('/w', file)), text)
@@ -48,11 +49,12 @@ for (const [host, handle] of Object.entries({ omp: load(omp), pi: load(pi) })) {
         const event = { toolName: operation, input, content: before, structuredContent, isError: false, details }
         let result
         try {
-          result = await handle(event, { cwd })
+          result = await handle(event, { cwd, sessionManager: { getSessionId: () => `${name}:${session}` } })
         } finally {
           if (entries === 'EACCES') chmodSync(skills, 0o755)
         }
-        if (finding === null) {
+
+        if (finding === null && !pointer) {
           assert.equal(result, undefined)
           continue
         }
@@ -61,7 +63,10 @@ for (const [host, handle] of Object.entries({ omp: load(omp), pi: load(pi) })) {
         assert.deepEqual(result.structuredContent, structuredContent)
         assert.ok(!('isError' in result))
         const reminder = result.content.at(-1)?.text
-        assert.ok(reminder?.includes(finding), reminder)
+
+        if (finding === null) assert.ok(!reminder?.includes('skill-smith lint for'), reminder)
+        else assert.ok(reminder?.includes(finding), reminder)
+        assert.equal(reminder?.includes(guidePointer), pointer ?? false, reminder)
         if (excludes) assert.ok(!reminder?.includes(excludes))
       }
     })
@@ -77,6 +82,21 @@ for (const [host, handle] of Object.entries({ omp: load(omp), pi: load(pi) })) {
         const details = toolName === 'write' ? { resolvedPath: path } : { path, op: 'update' }
         assert.equal(await handle({ toolName, input: { path }, content, isError, details }, { cwd }), undefined)
       }
+    }
+  })
+}
+
+for (const [host, register] of Object.entries({ omp, pi })) {
+  test(`${host}: a host with no session id shows the guide pointer once per registration`, async () => {
+    const cwd = mkdtempSync(join(root, 'work-'))
+    const path = put(join(cwd, 'skills/tidy/SKILL.md'), '---\nname: tidy\ndescription: Use when asked.\n---\n')
+    const details = host === 'omp' ? { resolvedPath: path } : undefined
+    const event = { toolName: 'write', input: { path }, content, isError: false, details }
+
+    for (const handle of [load(register), load(register)]) {
+      const first = await handle(event, { cwd })
+      assert.ok(first?.content.at(-1)?.text?.includes(guidePointer))
+      assert.equal(await handle(event, { cwd }), undefined)
     }
   })
 }

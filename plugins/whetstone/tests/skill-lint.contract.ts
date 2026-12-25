@@ -3,8 +3,9 @@ const skill = (name: string, description: string) => `---\nname: ${name}\ndescri
 const clean = { [tidy]: skill('tidy', 'Tidies files. Use when the user says "tidy up".') }
 const failing = { [tidy]: skill('tidy', 'Tidies files.') }
 const missingTrigger = "FAIL tidy: description has no 'Use when' / 'Invoke when' trigger clause"
+export const guidePointer = 'Open the whetstone:skill-smith skill for its writing guide'
 
-type LintCase = {
+export type LintCase = {
   name: string
   entries: string[] | 'EACCES'
   priorContext?: string
@@ -14,6 +15,9 @@ type LintCase = {
     files: Record<string, string>
     finding: string | null
     excludes?: string
+    pointer?: true
+    session?: string
+    agent?: string
   }[]
   reads?: string[]
 }
@@ -23,7 +27,7 @@ export const skillLintCases: LintCase[] = [
     name: 'a write reports a missing trigger, an edit fixes it, and a later edit reports it again',
     entries: ['tidy'],
     steps: [
-      { operation: 'write', path: tidy, files: failing, finding: missingTrigger },
+      { operation: 'write', path: tidy, files: failing, finding: missingTrigger, pointer: true },
       { operation: 'edit', path: tidy, files: clean, finding: null },
       { operation: 'edit', path: tidy, files: failing, finding: missingTrigger },
     ],
@@ -38,6 +42,7 @@ export const skillLintCases: LintCase[] = [
         path: tidy,
         files: { [tidy]: skill('tidy', 'Use when given this: file') },
         finding: 'FAIL tidy: frontmatter value is not YAML-safe',
+        pointer: true,
       },
       { operation: 'edit', path: tidy, files: { [tidy]: skill('tidy', "'Use when given this: file'") }, finding: null },
       { operation: 'edit', path: tidy, files: { [tidy]: skill('tidy', '>-\n  Use when given\n  this: file\nargument-hint: file') }, finding: null },
@@ -47,7 +52,7 @@ export const skillLintCases: LintCase[] = [
     name: 'a renamed skill warns about an invalid name, then distinguishes first-person prose from user quotes',
     entries: ['tidy'],
     steps: [
-      { operation: 'write', path: tidy, files: { [tidy]: skill('Old_Name', 'Use when asked.') }, finding: 'breaks the kebab charset' },
+      { operation: 'write', path: tidy, files: { [tidy]: skill('Old_Name', 'Use when asked.') }, finding: 'breaks the kebab charset', pointer: true },
       {
         operation: 'edit',
         path: tidy,
@@ -62,7 +67,7 @@ export const skillLintCases: LintCase[] = [
     name: 'a folder that cannot be listed still lints the file and keeps prior context',
     entries: 'EACCES',
     priorContext: 'bug nag',
-    steps: [{ operation: 'write', path: tidy, files: failing, finding: 'FAIL tidy:' }],
+    steps: [{ operation: 'write', path: tidy, files: failing, finding: 'FAIL tidy:', pointer: true }],
   },
   {
     name: 'a shared trigger warns only for the edited skill',
@@ -74,26 +79,39 @@ export const skillLintCases: LintCase[] = [
         files: { ...clean, '/w/skills/sweep/SKILL.md': skill('sweep', 'Sweeps files. Use when the user says "tidy up".') },
         finding: 'WARN tidy: trigger phrase "tidy up" is also in sweep',
         excludes: 'WARN sweep:',
+        pointer: true,
       },
     ],
   },
   {
-    name: 'a clean skill gets no context and unrelated paths are not read',
+    name: 'unrelated paths are not read, and a clean skill then gets only the guide pointer',
     entries: ['tidy'],
     steps: [
-      { operation: 'write', path: tidy, files: clean, finding: null },
       { operation: 'write', path: '/w/src/SKILL.md.bak', files: clean, finding: null },
       { operation: 'write', path: '/w/notes/SKILL.md', files: clean, finding: null },
+      { operation: 'write', path: tidy, files: clean, finding: null, pointer: true },
     ],
     reads: [tidy],
   },
   {
-    name: 'reading a failing skill and writing an unreadable skill give no context',
+    name: 'reading a failing skill and writing an unreadable skill give no context and keep the guide pointer',
     entries: ['tidy'],
     steps: [
       { operation: 'read', path: tidy, files: failing, finding: null },
       { operation: 'write', path: tidy, files: {}, finding: null },
+      { operation: 'write', path: tidy, files: clean, finding: null, pointer: true },
     ],
-    reads: [tidy],
+    reads: [tidy, tidy],
+  },
+  {
+    name: 'the guide pointer shows once a session, and again for another session',
+    entries: ['tidy'],
+    priorContext: 'bug nag',
+    steps: [
+      { operation: 'write', path: tidy, files: clean, finding: null, pointer: true },
+      { operation: 'edit', path: tidy, files: clean, finding: null },
+      { operation: 'edit', path: tidy, files: failing, finding: missingTrigger },
+      { operation: 'edit', path: tidy, files: clean, finding: null, pointer: true, session: 'other' },
+    ],
   },
 ]

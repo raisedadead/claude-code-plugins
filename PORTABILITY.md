@@ -15,7 +15,7 @@ flowchart TB
         T --> C[Bundled ds] --> L[Shared ledger]
     end
     subgraph Whetstone
-        E[Edit or Write] --> W[Claude hook] --> R[skillLintReminder]
+        E[Edit or Write] --> W[Claude hook] --> R[createSkillReminder]
         R --> F[Skill and siblings]
     end
     T -. reminder .-> A[Session context]
@@ -23,7 +23,7 @@ flowchart TB
 ```
 
 - **Dossier:** the [hook](./plugins/dossier/hooks/register.ts) knows when Claude cleared a session. [Session operations](./plugins/dossier/engine/session.ts) know which `ds` commands to run and when to stay quiet.
-- **Whetstone:** the [hook](./plugins/whetstone/hooks/register.ts) selects tool events. The [reminder](./plugins/whetstone/hooks/skill-lint.ts) reads through two operations, `read` and `list`. It reports findings for the edited skill, not its siblings. No Dossier install is needed.
+- **Whetstone:** the [hook](./plugins/whetstone/hooks/register.ts) selects tool events. The [reminder](./plugins/whetstone/hooks/skill-lint.ts) reads through two operations, `read` and `list`. It reports findings for the edited skill, not its siblings, and on the first skill edit of a session (in Claude Code, also of each helper) it also points to `skill-smith`'s writing guide; the host supplies the key. No Dossier install is needed.
 
 Both reminders are advisory. Their absence is not a clean bill of health. See [when Claude skips hooks](./README.md#hooks).
 
@@ -138,7 +138,7 @@ flowchart TB
 
 The [native adapter](./plugins/dossier/native/triage.ts) attaches a nonempty reminder once, at the next `before_agent_start` for that session. It does not replace the system prompt or start a model turn. An abandoned session’s pending reminder does not follow a switch.
 
-**Skill edits:** both hosts append findings to the successful tool result, preserving earlier output. [omp](./plugins/whetstone/native/omp.ts) uses the paths the tool reports as written, not the patch text. [Pi](./plugins/whetstone/native/pi.ts) resolves the input path from the active working directory. Only local files are read. Failed calls, reads and shell commands produce no reminder. The next successful edit checks the file again.
+**Skill edits:** both hosts append findings to the successful tool result, preserving earlier output. [omp](./plugins/whetstone/native/omp.ts) uses the paths the tool reports as written, not the patch text. [Pi](./plugins/whetstone/native/pi.ts) resolves the input path from the active working directory. Only local files are read. Failed calls, reads and shell commands produce no reminder. The next successful edit checks the file again. The first successful skill edit of a session also gets the writing-guide line, also when the lint is clean; with no session ID, the first one since the extension loaded does.
 
 ## Who runs a specialist?
 

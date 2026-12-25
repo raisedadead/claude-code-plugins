@@ -26,7 +26,9 @@ async function siblingSkills(fs: SkillFiles, folder: string, name: string): Prom
   return found.flat()
 }
 
-export async function skillLintReminder(fs: SkillFiles, path: string): Promise<string | undefined> {
+const GUIDE_POINTER = 'Open the whetstone:skill-smith skill for its writing guide and read this SKILL.md edit against it. Shown once, never blocking.'
+
+async function lintReminder(fs: SkillFiles, path: string): Promise<{ lint: string | undefined } | undefined> {
   const found = SKILL_FILE.exec(path)
   const name = found?.[2]
   if (!found || !name) return undefined
@@ -38,6 +40,23 @@ export async function skillLintReminder(fs: SkillFiles, path: string): Promise<s
   }
   const shared = sharedTriggers([{ name, text }, ...(await siblingSkills(fs, `${found[1]}/skills`, name))])
   const lines = [...lintSkill(text, name, []), ...shared.filter((line) => line.startsWith(`WARN ${name}:`))]
-  if (!lines.length) return undefined
-  return `skill-smith lint for ${path}:\n${lines.join('\n')}\nReminder only, never blocking; whetstone:skill-smith holds the rubric.`
+
+  if (!lines.length) return { lint: undefined }
+
+  return { lint: `skill-smith lint for ${path}:\n${lines.join('\n')}\nReminder only, never blocking; whetstone:skill-smith holds the rubric.` }
+}
+
+export function createSkillReminder(): (fs: SkillFiles, path: string, session?: string) => Promise<string | undefined> {
+  const pointed = new Set<string>()
+
+  return async (fs, path, session = '') => {
+    const skill = await lintReminder(fs, path)
+
+    if (!skill) return undefined
+
+    if (pointed.has(session)) return skill.lint
+    pointed.add(session)
+
+    return skill.lint ? `${skill.lint}\n${GUIDE_POINTER}` : GUIDE_POINTER
+  }
 }

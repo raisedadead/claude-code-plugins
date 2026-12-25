@@ -1,11 +1,14 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
-import { skillLintReminder } from '../hooks/skill-lint.ts'
+import { createSkillReminder } from '../hooks/skill-lint.ts'
 
 type Block = { type: string; text?: string }
 type Result = { content: Block[]; structuredContent?: unknown }
 type Event = Result & { toolName: string; input: Record<string, unknown>; isError: boolean; details?: unknown }
-export type Handler = (event: Event, context: { cwd: string }) => Promise<Result | undefined>
+
+type Context = { cwd: string; sessionManager?: { getSessionId(): string } }
+
+export type Handler = (event: Event, context: Context) => Promise<Result | undefined>
 export type Host = { on(name: 'tool_result', handler: Handler): void }
 
 const files = {
@@ -14,12 +17,13 @@ const files = {
 }
 
 export function registerLint(host: Host, targets: (event: Event) => Iterable<string>): void {
-  host.on('tool_result', async (event, { cwd }) => {
+  const remind = createSkillReminder()
+  host.on('tool_result', async (event, { cwd, sessionManager }) => {
     if (event.isError || (event.toolName !== 'write' && event.toolName !== 'edit')) return
     let content: Block[] | undefined
     for (const target of targets(event)) {
       const path = resolve(cwd, target)
-      const text = await skillLintReminder(files, sep === '/' ? path : path.replaceAll(sep, '/'))
+      const text = await remind(files, sep === '/' ? path : path.replaceAll(sep, '/'), sessionManager?.getSessionId())
       if (!text) continue
       content ??= event.content.slice()
       content.push({ type: 'text', text })

@@ -1,11 +1,15 @@
 ---
 name: skill-smith
-description: Lint and structure-check a SKILL.md — frontmatter, line budget, trigger clause, reference depth. Use when the user asks to write a new skill, review this skill, lint a SKILL.md, check skill frontmatter, or after editing any file under a skills/*/SKILL.md path.
+description: Holds the writing guide for a SKILL.md — what to put in it, how to word it and when to split it — and lints frontmatter, line budget, trigger clause and reference depth. Use when writing or editing any SKILL.md, reviewing a skill, or linting one.
 ---
 
-# skill-smith — lint a SKILL.md
+# skill-smith — write and lint a SKILL.md
 
 A skill lives or dies on its routing and its shape. The script judges the deterministic half — frontmatter, line budget, reference depth — and hands you a checklist for the half it cannot.
+
+## Writing guide
+
+Before you write or edit, read `reference/writing-for-agents.md` — the rubric for any document an agent reads: context pointers, the information hierarchy, completion criteria, leading words and pruning. A skill also reads `reference/skill-mechanics.md`.
 
 ## When to use
 
@@ -38,9 +42,8 @@ Fix the reported `FAIL`s, re-run, repeat — cap at **3 rounds**. Findings still
 
 ## Manual pass (what the script cannot judge)
 
-Three things stay judgement calls. Before you write, read `reference/writing-for-agents.md`; after the lint is clean, read the change against the other two:
+Besides the writing guide, two things stay judgement calls. After the lint is clean, read the change against both:
 
-- `reference/writing-for-agents.md` — the rubric for any document an agent reads: context pointers, the information hierarchy, completion criteria, leading words and pruning. A skill also reads `reference/skill-mechanics.md`.
 - `reference/anatomy.md` — the canonical section order and the frontmatter contract. Diff a new skill's shape against it.
 - `reference/failure-modes.md` — the six ways a skill rots (premature completion, duplication, sediment, sprawl, no-op, negation). Use it as a read-through checklist.
 
@@ -48,7 +51,7 @@ Three things stay judgement calls. Before you write, read `reference/writing-for
 
 Done = `lint-skill <path>` exits 0 **and** you have read the change against `anatomy.md` and `failure-modes.md`. The exit code is the gate; the checklists are the judgement.
 
-After an Edit or Write of a `skills/<name>/SKILL.md`, whetstone's PostToolUse hook runs the lint without the nesting-depth check and adds its lines as a reminder.
+After an Edit or Write of a `skills/<name>/SKILL.md`, whetstone's PostToolUse hook runs the lint without the nesting-depth check and adds its lines as a reminder. On the first such edit of a session (in Claude Code, also of each helper) it also adds a line that names this skill, also when the lint is clean.
 
 ## Claim check
 

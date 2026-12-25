@@ -26,7 +26,7 @@ Composition depth, not fusion. Merging them has been proposed and rejected twice
 
 ## Host boundaries
 
-**Share the operation, not the host API.** A host adapter translates native events, supplies the plugin root and working directory, and returns context in the host’s format. Dossier’s startup operation takes a process runner. Whetstone’s lint reminder takes file reads and directory listings. Neither operation imports a host SDK.
+**Share the operation, not the host API.** A host adapter translates native events, supplies the plugin root and working directory, and returns context in the host’s format. Dossier’s startup operation takes a process runner. Whetstone’s lint reminder takes file reads, directory listings and a session key. Neither operation imports a host SDK.
 
 The rig owns permissions, independent review records and landing policy. A port must account for those separately from loading skills or running scripts. [The illustrated host guide](./PORTABILITY.md) traces the two hooks, pin transfer, review and close. [ADAPTERS.md](./plugins/dossier/ADAPTERS.md) lists the rig dependencies.
 
@@ -70,7 +70,7 @@ Orthogonal to the ordering above — no priority ranking explains why one hook h
 | whetstone html-report labels  | a working label, such as `T13`, `§T` or `fCC:1:2`, in the report's prose                                            | stderr line per label after the page is written, exit 0, never blocks                                                                                                                                                            |
 | whetstone anti-slop           | an anti-slop finding on a line the change adds, or no oxlint result                                                  | `bin/anti-slop` exit 1 on a finding, 69 when the install or oxlint fails; it changes no project file, and the fixes are model-judgment                                                                                          |
 | whetstone verify-claims       | a claim whose grounder returned no verdict with a quote                                                             | `UNRULED` in the tally, never blocks                                                                                                                                                                                             |
-| whetstone skill lint reminder | an Edit or Write of `skills/<name>/SKILL.md` that `lintSkill` flags (without the nesting-depth check), or a quoted phrase in the first sentence of its Use-when clause that another SKILL.md in the same `skills/` folder also has | PostToolUse context, never blocks; each write reports the file's current findings |
+| whetstone skill lint reminder | an Edit or Write of `skills/<name>/SKILL.md` that `lintSkill` flags (without the nesting-depth check), or a quoted phrase in the first sentence of its Use-when clause that another SKILL.md in the same `skills/` folder also has; and the first such Edit or Write of a session or a helper, lint clean or not | PostToolUse context, never blocks; each write reports the file's current findings, and that first one also points to the `skill-smith` writing guide |
 
 A gate that blocks on a signal it cannot back will be disabled by the operator within a week, and then it enforces nothing at all. Overreach and absence look identical in the logs.
 
