@@ -36,11 +36,11 @@ if [[ ${CI:-} == true ]]; then
 	zizmor=(zizmor)
 else
 	if [[ "$(node --version 2>/dev/null)" != "v$NODE_PIN" ]]; then
-		if ! command -v fnm >/dev/null || ! fnm exec --using "$NODE_PIN" -- node --version >/dev/null 2>&1; then
-			printf 'NODE: CI runs node %s; install fnm, then run: fnm install %s\n' "$NODE_PIN" "$NODE_PIN" >&2
+		if [[ "$(vp env exec --node "$NODE_PIN" -- node --version 2>/dev/null)" != "v$NODE_PIN" ]]; then
+			printf 'NODE: CI runs node %s; install Vite+ (vp), then run: vp env install %s\n' "$NODE_PIN" "$NODE_PIN" >&2
 			exit 1
 		fi
-		exec fnm exec --using "$NODE_PIN" -- bash tools/ci.sh "$@"
+		exec vp env exec --node "$NODE_PIN" -- bash tools/ci.sh "$@"
 	fi
 	BUN_PIN="$(pin "$WORKFLOW" "s/^ *bun-version: '([0-9.]+)'$/\1/p" bun)"
 	if [[ $job != tools && "$(bun --version 2>/dev/null)" != "$BUN_PIN" ]]; then
