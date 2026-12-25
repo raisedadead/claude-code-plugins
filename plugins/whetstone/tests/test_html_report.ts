@@ -298,6 +298,15 @@ test.skipIf(!ready)('runs the script of the page and no script from the markdown
   }
 })
 
+test('writes no control or text-direction character but the newline to the terminal when it stops', () => {
+  scratch((root) => {
+    const source = join(root, 'a\u001b[31m\u009b2J\r\t\u0007\u007f\u0080\u009f\u202e\u2066\u200f\u00a0é\nb.md')
+    const result = render(source, join(root, 'out.html'))
+    assert.equal(result.status, 64, result.stderr)
+    assert.equal(result.stderr, `html-report: cannot read ${join(root, 'a[31m2J\u00a0é\nb.md')}\n`)
+  })
+})
+
 test.skipIf(!ready)('draws an HTML label as valid XML and takes the alt text from the diagram', () => {
   scratch((root) => {
     const source = join(root, 'label.md')

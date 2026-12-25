@@ -14,7 +14,7 @@ type Playwright = { chromium?: Chromium }
 const SKILL = resolve(import.meta.dirname, '..')
 
 function stop(code: number, message: string): never {
-  process.stderr.write(`html-report: ${message}\n`)
+  process.stderr.write(`html-report: ${message.replace(/\p{Bidi_Control}|[^\P{Cc}\n]/gu, '')}\n`)
   process.exit(code)
 }
 
