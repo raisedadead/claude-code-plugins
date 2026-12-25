@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { promisify } from 'node:util'
 import { Marked } from 'marked'
 import { test } from 'vitest'
 import { workingLabels } from '../skills/html-report/scripts/labels.ts'
 import { buildReport, type Diagram } from '../skills/html-report/scripts/layout.ts'
-import { depsHome, ensureDeps, findChrome } from '../skills/html-report/scripts/runtime.ts'
+import { browserFailure, depsHome, ensureDeps, installReason } from '../skills/html-report/scripts/runtime.ts'
 
 const SKILL = join(import.meta.dirname, '..', 'skills', 'html-report')
 const FIXTURE = readFileSync(join(import.meta.dirname, 'fixtures', 'report.md'), 'utf8')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><text>ok</text></svg>'
-const CLI = join(SKILL, 'scripts', 'html-report.ts')
+const BIN = join(import.meta.dirname, '..', 'bin', 'html-report')
 const drawn: Diagram = async () => ({ svg: SVG, title: '', desc: '' })
 
 function build(markdown: string, diagram: Diagram = drawn): Promise<string> {
@@ -95,16 +99,52 @@ test('escapes the page title', async () => {
   at(html, '<title>A bold &amp; co</title>')
 })
 
-test('honours PUPPETEER_EXECUTABLE_PATH strictly and otherwise takes the first browser found', () => {
-  const real = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  const exists = (path: string): boolean => path === real || path === '/opt/chrome'
-  assert.equal(findChrome({ PUPPETEER_EXECUTABLE_PATH: '/opt/chrome' }, exists), '/opt/chrome')
-  assert.equal(findChrome({ PUPPETEER_EXECUTABLE_PATH: '/nope' }, exists), undefined)
-  assert.equal(findChrome({}, exists), real)
-  assert.equal(
-    findChrome({}, () => false),
-    undefined,
+function launchError(...logs: string[]): string {
+  return [
+    'browserType.launch: Target page, context or browser has been closed',
+    'Browser logs:',
+    ...logs,
+    'Call log:',
+    '  - <launching> /cache/shell --headless',
+    '',
+  ].join('\n')
+}
+
+const FORCE = 'run: node "/data/cli.js" install --only-shell --no-remove --force chromium'
+
+test('names the install command for a missing browser', () => {
+  const missing = browserFailure("browserType.launch: Executable doesn't exist at /cache/shell\nbox", '/data/cli.js')
+  assert.equal(missing, 'the browser is not installed; run: node "/data/cli.js" install --only-shell --no-remove chromium')
+})
+
+test('takes the cause of a failed start from the browser logs and forces a reinstall', () => {
+  const message = launchError(
+    '',
+    '<launching> /cache/shell --headless',
+    '<launched> pid=7',
+    '[pid=7] <gracefully close start>',
+    '[pid=7][err] error while loading shared libraries: libnss3.so',
   )
+
+  assert.equal(browserFailure(message, '/data/cli.js'), `the browser did not start: error while loading shared libraries: libnss3.so; ${FORCE}`)
+})
+
+test('keeps the first line of a failed start when the browser logs give no cause', () => {
+  const message = launchError('', '<launching> /cache/shell --headless', '<launched> pid=7')
+  assert.equal(browserFailure(message, '/data/cli.js'), `the browser did not start: Target page, context or browser has been closed; ${FORCE}`)
+})
+
+test('blames the host for a blocked sandbox and offers no install command', () => {
+  const rewritten = launchError('Chromium sandboxing failed!', '================================')
+  const raw = launchError('[pid=7][err] FATAL: No usable sandbox! Update your kernel')
+  const expected = 'the browser did not start: this host blocks the Chromium sandbox; allow it and run again'
+  assert.equal(browserFailure(rewritten, '/data/cli.js'), expected)
+  assert.equal(browserFailure(raw, '/data/cli.js'), expected)
+})
+
+test('takes the reason for a failed browser install from stdout, else from stderr', () => {
+  assert.equal(installReason('10%\nFailed to install browsers\nError: ECONNRESET\n    at x\n', 'noise'), 'Error: ECONNRESET')
+  assert.equal(installReason('10%\n', 'first\nlast\n'), 'last')
 })
 
 test('installs the renderer once and again only when the lockfile changes', () => {
@@ -135,21 +175,77 @@ test('installs the renderer once and again only when the lockfile changes', () =
   }
 })
 
-test('stops with one line and writes nothing when no browser is found', () => {
+function scratch(run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), 'html-report-'))
   try {
-    const out = join(root, 'out.html')
-    const result = spawnSync(process.execPath, [CLI, join(import.meta.dirname, 'fixtures', 'report.md'), out], {
-      encoding: 'utf8',
-      env: { ...process.env, PUPPETEER_EXECUTABLE_PATH: join(root, 'nope'), CLAUDE_PLUGIN_DATA: root },
-    })
-    assert.equal(result.status, 69, result.stderr)
-    assert.equal(result.stderr.trim().split('\n').length, 1)
-    assert.match(result.stderr, /no Chrome or Chromium/)
-    assert.equal(existsSync(out), false)
+    run(root)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+}
+
+function put(path: string, body: string, mode = 0o644): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, body, { mode })
+}
+
+function lockDigest(): string {
+  return createHash('sha256')
+    .update(readFileSync(join(SKILL, 'package-lock.json')))
+    .digest('hex')
+}
+
+function render(source: string, out: string, env: Record<string, string> = {}) {
+  return spawnSync(BIN, [source, out], { encoding: 'utf8', env: { ...process.env, ...env } })
+}
+
+test('stops with one line and writes nothing when the browser is missing', () => {
+  scratch((root) => {
+    const deps = join(root, 'html-report')
+    put(join(deps, 'node_modules', 'marked', 'index.js'), 'exports.Marked = class {}\n')
+    put(join(deps, 'node_modules', 'mermaid', 'dist', 'mermaid.min.js'), '')
+    put(
+      join(deps, 'node_modules', 'playwright-core', 'index.js'),
+      'exports.chromium = { launch: async () => { throw new Error("browserType.launch: Executable doesn\'t exist at /nope\\nbox") } }\n',
+    )
+    put(join(deps, '.lock-sha256'), lockDigest())
+    const out = join(root, 'out.html')
+    const result = render(join(import.meta.dirname, 'fixtures', 'report.md'), out, { CLAUDE_PLUGIN_DATA: root })
+    assert.equal(result.status, 69, result.stderr)
+    assert.equal(result.stderr.trim().split('\n').length, 1, result.stderr)
+    assert.match(result.stderr, /the browser is not installed; run: node ".*cli\.js" install --only-shell --no-remove chromium$/m)
+    assert.equal(existsSync(out), false)
+  })
+})
+
+test('stops with the reason and keeps no stamp when the browser install fails', () => {
+  scratch((root) => {
+    const bin = join(root, 'bin')
+    put(
+      join(bin, 'npm'),
+      [
+        '#!/bin/sh',
+        'mkdir -p node_modules/playwright-core',
+        "cat > node_modules/playwright-core/cli.js <<'END'",
+        "console.log('Failed to install browsers\\nError: ECONNRESET\\n    at x')",
+        'process.exit(1)',
+        'END',
+        '',
+      ].join('\n'),
+      0o755,
+    )
+    const out = join(root, 'out.html')
+
+    const result = render(join(import.meta.dirname, 'fixtures', 'report.md'), out, {
+      CLAUDE_PLUGIN_DATA: root,
+      PATH: `${bin}:${process.env.PATH}`,
+    })
+
+    assert.equal(result.status, 69, result.stderr)
+    assert.match(result.stderr, /the browser install failed: Error: ECONNRESET; run: node ".*cli\.js" install /)
+    assert.equal(existsSync(join(root, 'html-report', '.lock-sha256')), false)
+    assert.equal(existsSync(out), false)
+  })
 })
 
 test('pins the same marked version for the tests and the renderer', () => {
@@ -164,20 +260,83 @@ test('keeps the renderer in the plugin data directory, or in the user cache with
   assert.match(depsHome({}), /\/\.cache\/whetstone\/html-report$/)
 })
 
-const ready = findChrome(process.env, existsSync) !== undefined && existsSync(join(depsHome(process.env), 'node_modules'))
+function installed(): boolean {
+  const deps = depsHome(process.env)
+  const stamp = join(deps, '.lock-sha256')
 
-test.skipIf(!ready)('exits 1 on a broken diagram and removes the earlier page', () => {
-  const root = mkdtempSync(join(tmpdir(), 'html-report-'))
-  try {
+  if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== lockDigest()) return false
+
+  const { registry } = createRequire(join(deps, 'package.json'))('playwright-core/lib/coreBundle')
+
+  return existsSync(registry.registry.findExecutable('chromium-headless-shell').executablePath('javascript') ?? '')
+}
+
+const ready = installed()
+
+test.skipIf(!ready)('draws an HTML label as valid XML and takes the alt text from the diagram', () => {
+  scratch((root) => {
+    const source = join(root, 'label.md')
+    const out = join(root, 'label.html')
+    writeFileSync(source, '# T\n\n```mermaid\nflowchart LR\n  accTitle: Write path\n  accDescr: The app writes to Redis\n  A["first<br/>second"] --> B\n```\n')
+    const result = render(source, out)
+    assert.equal(result.status, 0, result.stderr)
+    const image = /<img alt="([^"]*)" src="data:image\/svg\+xml;base64,([^"]+)">/.exec(readFileSync(out, 'utf8'))
+    assert.ok(image)
+    assert.equal(image[1], 'Write path. The app writes to Redis')
+    const svg = Buffer.from(image[2] ?? '', 'base64').toString('utf8')
+    assert.match(svg, /<br[^>]*\/>/)
+    assert.doesNotMatch(svg, /<br(?![^>]*\/>)/)
+    assert.match(svg, /font-family:Helvetica/)
+    assert.equal(existsSync(join(root, 'label.figures', 'figure-1.png')), true)
+  })
+})
+
+test.skipIf(!ready)('exits 1 on a broken diagram, shows no browser frames and removes the earlier page', () => {
+  scratch((root) => {
     const source = join(root, 'bad.md')
     const out = join(root, 'bad.html')
     writeFileSync(source, '# T\n\n```mermaid\ngraph TD; A-->\n```\n')
     writeFileSync(out, 'stale')
-    const result = spawnSync(process.execPath, [CLI, source, out], { encoding: 'utf8' })
+    const result = render(source, out)
     assert.equal(result.status, 1, result.stderr)
     assert.match(result.stderr, /^html-report: diagram 1 \("graph TD; A-->"\): Parse error/)
+    assert.doesNotMatch(result.stderr, /^ {4}at |page\.evaluate/m)
     assert.equal(existsSync(out), false)
+  })
+})
+
+test.skipIf(!ready)('sends no request and runs no script for what the markdown embeds, and still draws the figures', async () => {
+  const requests: string[] = []
+  const remover = `<script>addEventListener('DOMContentLoaded', () => document.querySelectorAll('figure').forEach((f) => f.remove()))</script>`
+
+  const server = createServer((request, response) => {
+    requests.push(request.url ?? '')
+    response.end()
+  })
+
+  await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening))
+
+  const address = server.address()
+
+  assert.ok(address instanceof Object)
+
+  const url = `http://127.0.0.1:${address.port}`
+  const root = mkdtempSync(join(tmpdir(), 'html-report-'))
+
+  try {
+    const source = join(root, 'remote.md')
+
+    writeFileSync(
+      source,
+      `# T\n\n${remover}\n\n<script src="${url}/script.js"></script>\n\n<img src="${url}/image.png">\n\n<iframe src="${url}/frame.html"></iframe>\n\n\`\`\`mermaid\nflowchart LR\n  A["<img src='${url}/label.png'>"] --> B\n\`\`\`\n`,
+    )
+
+    await promisify(execFile)(BIN, [source, join(root, 'remote.html')])
+
+    assert.deepEqual(requests, [])
+    assert.equal(existsSync(join(root, 'remote.figures', 'figure-1.png')), true)
   } finally {
+    server.close()
     rmSync(root, { recursive: true, force: true })
   }
 })

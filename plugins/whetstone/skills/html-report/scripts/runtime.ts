@@ -5,19 +5,45 @@ import { join } from 'node:path'
 
 type Env = Readonly<Record<string, string | undefined>>
 
-const BROWSERS = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-] as const
+export function installArgs(force: boolean): string[] {
+  return ['install', '--only-shell', '--no-remove', ...(force ? ['--force'] : []), 'chromium']
+}
 
-export function findChrome(env: Env, exists: (path: string) => boolean): string | undefined {
-  const pinned = env.PUPPETEER_EXECUTABLE_PATH
-  if (pinned) return exists(pinned) ? pinned : undefined
-  return BROWSERS.find(exists)
+export function installCommand(cli: string, force: boolean): string {
+  return `node "${cli}" ${installArgs(force).join(' ')}`
+}
+
+export function installReason(stdout: string, stderr: string): string {
+  const lines = stdout.split('\n')
+  const header = lines.indexOf('Failed to install browsers')
+
+  return (header < 0 ? stderr.trim().split('\n').pop() : lines[header + 1]) ?? ''
+}
+
+function loggedCause(lines: string[]): string | undefined {
+  const start = lines.indexOf('Browser logs:')
+
+  if (start < 0) return undefined
+
+  const end = lines.indexOf('Call log:', start)
+
+  return lines
+    .slice(start + 1, end < 0 ? undefined : end)
+    .map((line) => line.replace(/^\[pid=\d+\](?:\[(?:err|out)\])? /, '').trim())
+    .find((line) => line !== '' && !line.startsWith('<'))
+}
+
+export function browserFailure(message: string, cli: string): string {
+  const lines = message.split('\n')
+  const first = (lines[0] ?? '').replace(/^browserType\.launch: /, '')
+
+  if (first.startsWith("Executable doesn't exist")) return `the browser is not installed; run: ${installCommand(cli, false)}`
+
+  if (/sandboxing failed|No usable sandbox/.test(message)) {
+    return 'the browser did not start: this host blocks the Chromium sandbox; allow it and run again'
+  }
+
+  return `the browser did not start: ${loggedCause(lines) ?? first}; run: ${installCommand(cli, true)}`
 }
 
 export function depsHome(env: Env): string {

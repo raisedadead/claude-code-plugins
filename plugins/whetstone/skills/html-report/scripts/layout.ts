@@ -117,8 +117,7 @@ export async function buildReport(markdown: string, { Marked, diagram }: Options
       queue = queue.then(async () => {
         const first = code.text.trim().split('\n')[0] ?? ''
         const drawn = await diagram(code.text, n).catch((error: unknown) => {
-          const reason = (error instanceof Error ? error.message : String(error)).split('\n').filter((line) => !/\(https?:\/\//.test(line))
-          failure = `diagram ${n} ("${first}"): ${reason.join('\n')}`
+          failure = `diagram ${n} ("${first}"): ${error instanceof Error ? error.message : String(error)}`
           throw new Error(failure)
         })
         const alt = escape([drawn.title, drawn.desc].filter(Boolean).join('. ') || `Diagram ${n}`)

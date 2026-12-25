@@ -13,16 +13,16 @@ The reader gets the answer first, the decisions second and the evidence after. T
 CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}" "${CLAUDE_PLUGIN_ROOT}"/bin/html-report <report.md> <report.html>
 ```
 
-The first run installs the pinned renderer (`marked`, `@mermaid-js/mermaid-cli`, `puppeteer`) into `${CLAUDE_PLUGIN_DATA}/html-report`. A later run installs again only when `package-lock.json` changes. The renderer drives the local Chrome or Chromium and downloads no browser.
+The first run installs the pinned renderer (`marked`, `mermaid`, `playwright-core`) into `${CLAUDE_PLUGIN_DATA}/html-report`, and Playwright's headless browser into Playwright's shared cache, where it removes no other browser. A later run installs again only when `package-lock.json` changes. The renderer uses that browser only, not an installed Chrome.
 
 | exit | meaning                                                                                            |
 | ---- | -------------------------------------------------------------------------------------------------- |
 | 0    | `wrote <report.html>`; with diagrams, also `figures: <dir> (<n>)`                                  |
 | 1    | a Mermaid diagram did not parse: `diagram <n> ("<first line>"): <error>`; the target holds no HTML |
 | 64   | usage error, or the markdown cannot be read                                                        |
-| 69   | no Chrome or Chromium, the browser did not start, or the install failed; the markdown stays        |
+| 69   | the browser is missing or did not start, or the install failed; the markdown stays                 |
 
-`PUPPETEER_EXECUTABLE_PATH` selects the browser. When it names a missing path, the renderer stops with exit 69 and searches no further.
+For a missing or broken browser, the error line ends with the command to run. When the host blocks the browser's sandbox, the line says so and names no command.
 
 ## What the layout does with your headings
 
@@ -54,6 +54,7 @@ The reader did not see the work. Say more with fewer words: cut each word that a
 - Start each body section with one sentence that states its result.
 - Give each Mermaid diagram an `accTitle:` and an `accDescr:` line. They become the image's alternative text; without them the text is `Diagram <n>`.
 - Keep a diagram shorter than one screen. Split a tall diagram, or use `flowchart LR`.
+- Font Awesome icons, `layout: tidy-tree` and zenuml do not draw.
 
 ## Check before you hand it over
 
@@ -67,7 +68,7 @@ The reader did not see the work. Say more with fewer words: cut each word that a
 | claim                                          | enforced by                                                                                                          |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | a diagram that does not parse stops the render | code — exit 1; an earlier page at the target is removed                                                              |
-| no local browser stops the render              | code — exit 69 before any install                                                                                    |
+| a missing or broken browser stops the render   | code — exit 69; no new page is written                                                                               |
 | the answer box holds 3 to 5 bullets            | model-judgment — the renderer moves the section and counts nothing                                                   |
 | each diagram is legible                        | model-judgment — the screenshots exist; reading them is the check                                                    |
 | a working label in the prose is reported       | advisory — one stderr line per label, exit 0; fenced code, inline code, comments and open-item lines are not scanned |
