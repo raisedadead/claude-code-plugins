@@ -12,7 +12,7 @@ export const COMMANDS: Record<string, Command> = {
   triage: {
     run: cmdTriage,
     usage:
-      'triage [--json] [--start]  what waits on you, later work that is now due, tasks with no recent work, lines out of shape, live dossiers; --start prints only due work, lines out of shape and changed plans',
+      'triage [--json] [--start]  lines ticked in Reminders, what waits on you, later work that is now due, tasks with no recent work, lines out of shape, live dossiers; --start prints only ticked lines, due work, lines out of shape and changed plans',
   },
   new: {
     run: cmdNew,

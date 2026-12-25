@@ -168,3 +168,48 @@ test('triage flags an after tail that names a dropped row, a missing row, or mis
   assert.match(ds(cwd, 'triage').out, /Out of shape:\n(- .*\n)*- O1 Add the b module \(demo; after O99: O99 is in no ledger\)/)
   assert.match(ds(cwd, 'handoff').out, /blocked: O1 Add the b module · after O99 \(O99 is in no ledger\)/)
 })
+
+const TICKED = 'ticked in Reminders 2026-12-26: check it, then close it'
+
+test('triage puts a now or next line with a ticked tail in its own group, first, in both forms and the JSON', () => {
+  const cwd = repo()
+  file(
+    join(cwd, '.scratchpad/OPEN-WORK.md'),
+    REGISTER.replace('- O10', `- O20 next A Renew the domain · ${TICKED}\n- O21 now H Read the report · ${TICKED}\n- O10`),
+  )
+  const group = [
+    'Ticked in Reminders, check and close:',
+    `- O20 Renew the domain (OPEN-WORK.md; ${TICKED})`,
+    `- O21 Read the report (OPEN-WORK.md; ${TICKED})`,
+  ].join('\n')
+  for (const out of [ds(cwd, 'triage', '--start').out, ds(cwd, 'triage').out]) assert.ok(out.startsWith(`${group}\n`), out)
+  const view = JSON.parse(ds(cwd, 'triage', '--json').out)
+  assert.deepEqual(
+    view.ticked.map((flag: { id: string }) => flag.id),
+    ['O20', 'O21'],
+  )
+})
+
+test('triage keeps a line out of the ticked group when its tail or state does not ask for it', () => {
+  const cwd = repo()
+  file(
+    join(cwd, '.scratchpad/OPEN-WORK.md'),
+    REGISTER.replace('- O10', `- O20 next A Renew the domain · was ${TICKED}\n- O21 wait H Read the report · ${TICKED}\n- O10`),
+  )
+  for (const out of [ds(cwd, 'triage', '--start').out, ds(cwd, 'triage').out]) assert.doesNotMatch(out, /Ticked in Reminders/)
+  assert.deepEqual(JSON.parse(ds(cwd, 'triage', '--json').out).ticked, [])
+})
+
+test('ds set moves a later line of either owner to a ticked next line that is in shape', () => {
+  const cwd = repo()
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  file(register, REGISTER.replace('- O10', '- O20 later H Renew the domain · until 2027-01-01\n- O10'))
+  for (const id of ['O20', 'O12']) assert.equal(ds(cwd, 'set', id, 'next', TICKED, '--who', 'A').code, 0)
+  assert.match(file(register), new RegExp(`^- O20 next A Renew the domain · ${TICKED}$`, 'm'))
+  assert.match(file(register), new RegExp(`^- O12 next A Look at the pane again · ${TICKED}$`, 'm'))
+  const view = JSON.parse(ds(cwd, 'triage', '--json').out)
+  assert.deepEqual(
+    view.shape.filter((flag: { id: string; title: string }) => /O12|O20/.test(`${flag.id} ${flag.title}`)),
+    [],
+  )
+})

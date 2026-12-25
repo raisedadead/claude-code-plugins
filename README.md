@@ -42,7 +42,7 @@ dossier keeps its ledger in `.scratchpad/` at the repo root. Ignore it — globa
 | `/dossier:program`  | Plans a program that you start: an ordered list of parts, each a dossier, a step of yours or a check. `ds program status` tells where each part stands, and `ds program close` archives the page once every part is done or dropped. |
 | `/dossier:backprop` | Turns a bug into a task and a check that fails until the bug is fixed.                                                                 |
 
-`ds help` lists the commands under the skills. [FORMAT.md](./plugins/dossier/FORMAT.md) has the file shapes. At session start, `ds triage --start` shows the later work that is now due, the lines out of shape and the dossiers whose plan changed after its check.
+`ds help` lists the commands under the skills. [FORMAT.md](./plugins/dossier/FORMAT.md) has the file shapes. At session start, `ds triage --start` shows the lines ticked in Reminders, the later work that is now due, the lines out of shape and the dossiers whose plan changed after its check.
 
 **When to start a dossier:** the work needs more than one session. Smaller work runs without one, however many commits it has.
 
@@ -78,7 +78,7 @@ Each plugin ships one hook module, and neither stops a tool call or a turn.
 
 | Hook                     | Plugin    | What it does                                                                                                                      |
 | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| session-start triage     | dossier   | Adds the output of `ds triage --start` as context at start, after `/clear` and on resume; nothing when no work is due. It skips a compaction. |
+| session-start triage     | dossier   | Adds the output of `ds triage --start` as context at start, after `/clear` and on resume; nothing when it has nothing to show. It skips a compaction. |
 | pin transfer             | dossier   | After `/clear`, gives the new session the dossier pin of the old one, before triage. |
 | skill lint reminder      | whetstone | After an Edit or Write of `skills/<name>/SKILL.md`, adds the `lint-skill` findings for that file as context.                       |
 

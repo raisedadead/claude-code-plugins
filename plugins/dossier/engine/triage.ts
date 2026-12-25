@@ -24,9 +24,20 @@ import {
 export type Flag = { id: string; title: string; where: string; why: string }
 export type Hold = { id: string; state: string; tail: string }
 export type Live = { slug: string; state: string; counts: Record<string, number>; next?: string; hold?: Hold; replan: boolean }
-export type Triage = { wait: Flag[]; blocked: Flag[]; paused: Flag[]; due: Flag[]; stale: Flag[]; shape: Flag[]; live: Live[]; mapped: string[] }
+export type Triage = {
+  ticked: Flag[]
+  wait: Flag[]
+  blocked: Flag[]
+  paused: Flag[]
+  due: Flag[]
+  stale: Flag[]
+  shape: Flag[]
+  live: Live[]
+  mapped: string[]
+}
 
 const STALE_DAYS = 3
+const TICKED = 'ticked in Reminders'
 export const LATER_HEAD = '<!-- Written by ds triage from the later lines. Edits here are lost. -->'
 
 function registerRows(root: string): { rows: (Row & { line: number })[]; bad: Bad[] } {
@@ -106,7 +117,7 @@ function mappedIds(root: string): string[] {
 }
 
 export function triage(root: string, borrowed: Borrowed[] = []): Triage {
-  const out: Triage = { wait: [], blocked: [], paused: [], due: [], stale: [], shape: [], live: [], mapped: mappedIds(root) }
+  const out: Triage = { ticked: [], wait: [], blocked: [], paused: [], due: [], stale: [], shape: [], live: [], mapped: mappedIds(root) }
   const known = new Map<string, Map<string, State>>()
   const sources: { root: string; where: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier?: Dossier }[] = [
     { root, where: 'OPEN-WORK.md', ...registerRows(root) },
@@ -123,6 +134,7 @@ export function triage(root: string, borrowed: Borrowed[] = []): Triage {
     for (const row of source.rows) {
       const flag = { id: row.id, title: row.title, where: source.where }
       const waits = row.state === 'wait' || row.who === 'H'
+      if (!source.dossier && (row.state === 'now' || row.state === 'next') && row.tail.startsWith(TICKED)) out.ticked.push({ ...flag, why: row.tail })
       if (isPaused(row)) out.paused.push({ ...flag, why: row.tail })
       else if (!hold && waitsOnOperator(row, states)) out.wait.push({ ...flag, why: row.tail || 'waits on the operator' })
       else if (!hold && waits && isOpen(row) && !ready(row, states)) out.blocked.push({ ...flag, why: row.tail })
@@ -173,8 +185,11 @@ function groupOf(out: string[], title: string, flags: Flag[]): void {
   for (const f of flags) out.push(`- ${f.id} ${f.title} (${f.where}; ${f.why})`)
 }
 
+const TICKED_GROUP = 'Ticked in Reminders, check and close'
+
 export function renderStart(view: Triage): string {
   const out: string[] = []
+  groupOf(out, TICKED_GROUP, view.ticked)
   groupOf(out, 'Later, now due', view.due)
   groupOf(out, 'Out of shape', view.shape)
   const changed = view.live.filter((d) => d.replan)
@@ -185,6 +200,7 @@ export function renderStart(view: Triage): string {
 export function render(view: Triage): string {
   const out: string[] = []
   const group = (title: string, flags: Flag[]): void => groupOf(out, title, flags)
+  group(TICKED_GROUP, view.ticked)
   group('Waits on the operator', view.wait)
   group('Yours, waiting for other tasks', view.blocked)
   group('Paused', view.paused)
