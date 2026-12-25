@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { header, planReady, rows as dossierRows } from './plan.ts'
+import { header, noteOf, planReady, rows as dossierRows } from './plan.ts'
 import { mapLines, programFile, programs } from './program.ts'
-import { type Bad, idNumber, isOpen, isPaused, needs, type Row, ready, type State, scanRows, trigger, waitsOnOperator } from './rows.ts'
+import { type Bad, idNumber, isOpen, isPaused, needs, type Row, ready, type State, scanRows, trigger, type Who, waitsOnOperator } from './rows.ts'
 import { run } from './sh.ts'
 import {
   archivedNames,
@@ -21,7 +21,7 @@ import {
   write,
 } from './store.ts'
 
-export type Flag = { id: string; title: string; where: string; why: string }
+export type Flag = { id: string; title: string; where: string; why: string; who?: Who; note?: string }
 export type Hold = { id: string; state: string; tail: string }
 export type Live = { slug: string; state: string; counts: Record<string, number>; next?: string; hold?: Hold; replan: boolean }
 export type Triage = {
@@ -40,14 +40,19 @@ const STALE_DAYS = 3
 const TICKED = 'ticked in Reminders'
 export const LATER_HEAD = '<!-- Written by ds triage from the later lines. Edits here are lost. -->'
 
-function registerRows(root: string): { rows: (Row & { line: number })[]; bad: Bad[] } {
+function registerRows(root: string): { text: string; rows: (Row & { line: number })[]; bad: Bad[] } {
   const text = readOr(registerFile(root))
   const all = text.split('\n')
   const at = all.findIndex((line) => line.trim() === '## Rows')
-  if (at < 0) return { rows: [], bad: [] }
+  if (at < 0) return { text, rows: [], bad: [] }
   let end = at + 1
   while (end < all.length && !(all[end] ?? '').startsWith('## ')) end += 1
-  return scanRows(all.slice(at + 1, end).join('\n'), at + 2)
+  return { text, ...scanRows(all.slice(at + 1, end).join('\n'), at + 2) }
+}
+
+function dossierSource(dossier: Dossier): { text: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier: Dossier } {
+  const text = read(dossier.file)
+  return { text, ...dossierRows(text), dossier }
 }
 
 export function rowStates(root: string): Map<string, State> {
@@ -119,12 +124,11 @@ function mappedIds(root: string): string[] {
 export function triage(root: string, borrowed: Borrowed[] = []): Triage {
   const out: Triage = { ticked: [], wait: [], blocked: [], paused: [], due: [], stale: [], shape: [], live: [], mapped: mappedIds(root) }
   const known = new Map<string, Map<string, State>>()
-  const sources: { root: string; where: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier?: Dossier }[] = [
+  const sources: { root: string; where: string; text: string; rows: (Row & { line: number })[]; bad: Bad[]; dossier?: Dossier }[] = [
     { root, where: 'OPEN-WORK.md', ...registerRows(root) },
   ]
-  for (const dossier of liveDossiers(root)) sources.push({ root, where: dossier.slug, ...dossierRows(read(dossier.file)), dossier })
-  for (const b of borrowed)
-    sources.push({ root: b.root, where: `${basename(b.root)}/${b.dossier.slug}`, ...dossierRows(read(b.dossier.file)), dossier: b.dossier })
+  for (const dossier of liveDossiers(root)) sources.push({ root, where: dossier.slug, ...dossierSource(dossier) })
+  for (const b of borrowed) sources.push({ root: b.root, where: `${basename(b.root)}/${b.dossier.slug}`, ...dossierSource(b.dossier) })
   for (const source of sources) {
     const states = known.get(source.root) ?? rowStates(source.root)
     known.set(source.root, states)
@@ -134,15 +138,19 @@ export function triage(root: string, borrowed: Borrowed[] = []): Triage {
     for (const row of source.rows) {
       const flag = { id: row.id, title: row.title, where: source.where }
       const waits = row.state === 'wait' || row.who === 'H'
-      if (!source.dossier && (row.state === 'now' || row.state === 'next') && row.tail.startsWith(TICKED)) out.ticked.push({ ...flag, why: row.tail })
-      if (isPaused(row)) out.paused.push({ ...flag, why: row.tail })
-      else if (!hold && waitsOnOperator(row, states)) out.wait.push({ ...flag, why: row.tail || 'waits on the operator' })
-      else if (!hold && waits && isOpen(row) && !ready(row, states)) out.blocked.push({ ...flag, why: row.tail })
+      const detailed = (why: string): Flag => {
+        const note = noteOf(source.text, row.id)
+        return { ...flag, why, who: row.who, ...(note ? { note } : {}) }
+      }
+      if (!source.dossier && (row.state === 'now' || row.state === 'next') && row.tail.startsWith(TICKED)) out.ticked.push(detailed(row.tail))
+      if (isPaused(row)) out.paused.push(detailed(row.tail))
+      else if (!hold && waitsOnOperator(row, states)) out.wait.push(detailed(row.tail || 'waits on the operator'))
+      else if (!hold && waits && isOpen(row) && !ready(row, states)) out.blocked.push(detailed(row.tail))
       const stuck = hold ? undefined : stuckCause(row, states)
       if (stuck) out.shape.push({ ...flag, why: `${row.tail}: ${stuck}` })
       if (row.state === 'later') {
         const why = fired(row, source.root)
-        if (why) out.due.push({ ...flag, why })
+        if (why) out.due.push(detailed(why))
       }
       if (row.state === 'now' && source.dossier && !hold) {
         const touched = lastTouch(lines, row.id)
@@ -151,12 +159,11 @@ export function triage(root: string, borrowed: Borrowed[] = []): Triage {
       }
     }
     if (source.dossier) {
-      const text = read(source.dossier.file)
-      const head = header(text)
+      const head = header(source.text)
       const counts: Record<string, number> = {}
       for (const row of source.rows) counts[row.state] = (counts[row.state] ?? 0) + 1
       const next = hold ? undefined : firstReady(source.rows, states)
-      const replan = head.state !== 'plan' && !planReady(text, worklog(source.dossier))
+      const replan = head.state !== 'plan' && !planReady(source.text, worklog(source.dossier))
       out.live.push({
         slug: source.dossier.slug,
         state: head.state ?? '?',

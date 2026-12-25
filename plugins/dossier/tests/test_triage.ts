@@ -213,3 +213,38 @@ test('ds set moves a later line of either owner to a ticked next line that is in
     [],
   )
 })
+
+test('triage --json gives the owner and the note of each listed task and line, and the text stays the same', () => {
+  const cwd = repo()
+  const register = join(cwd, '.scratchpad/OPEN-WORK.md')
+  const rows = [
+    '- O5 next H Close the ticket · ticked in Reminders 2026-11-14: check it',
+    '- O6 wait A Ship the page · after O16',
+    '- O7 wait H Buy the domain · paused: next month',
+    '- O10 wait H Approve the deploy',
+    '- O11 later A Re-read the spend · until 2026-11-01',
+    '- O16 next A Plain open work',
+  ]
+  const page = `# Open work\n\n## Rows\n\n${rows.join('\n')}\n\n## Notes\n`
+  file(register, page)
+  const path = planned(cwd)
+  file(path, file(path).replace('### O1\n', '### O3\nRead the diff.\n\n### O1\n'))
+  const before = [ds(cwd, 'triage').out, ds(cwd, 'triage', '--start').out]
+  const notes =
+    '\n### O5\n### O6\n\nAfter the plain work.\n\n- a list item\n\n### O7\nIt costs money.\n### O10\nRun the deploy card.\n\n### O11\nSee the bill.\n\n### Triage\nNot a note.\n'
+  file(register, file(register) + notes)
+  const view = JSON.parse(ds(cwd, 'triage', '--json').out)
+  const detail = (flags: { id: string; who: string; note?: string }[]) => flags.map((f) => [f.id, f.who, f.note])
+
+  assert.deepEqual(detail(view.ticked), [['O5', 'H', undefined]])
+  assert.deepEqual(detail(view.wait), [
+    ['O5', 'H', undefined],
+    ['O10', 'H', 'Run the deploy card.'],
+    ['O3', 'H', 'Read the diff.'],
+  ])
+  assert.deepEqual(detail(view.blocked), [['O6', 'A', 'After the plain work.\n\n- a list item']])
+  assert.deepEqual(detail(view.paused), [['O7', 'H', 'It costs money.']])
+  assert.deepEqual(detail(view.due), [['O11', 'A', 'See the bill.']])
+  assert.equal('note' in view.ticked[0], false)
+  assert.deepEqual([ds(cwd, 'triage').out, ds(cwd, 'triage', '--start').out], before)
+})
