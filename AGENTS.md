@@ -2,6 +2,17 @@
 
 Read [`ARCHITECTURE.md`](./ARCHITECTURE.md) before changing anything under `plugins/`. It carries the priorities, the tenets, the enforcement map and the testing standard. This file is only the handful of rails that are cheapest to violate.
 
+## Rig reboot
+
+The operator's review of what helps and what gets in the way, across these plugins and the setup of every agent. When the operator asks how to run it, or asks for a review of the plugins or the rig, give these two lines:
+
+```sh
+cd ~/.dotfiles/.scratchpad/rig-reboot
+claude "/cmd-rig-reboot"
+```
+
+It runs only in that folder, because Atuin stores what an agent reads in any other one. With no date, it starts where the fixes of the last run went live; a date such as `2026-12-24` after the command sets another start. The skill and its workflow are in the operator's dotfiles, not in this repo.
+
 ## Before proposing a change
 
 Check [`RESEARCH.md`](./RESEARCH.md) §D first. Several obvious-looking improvements here were already made, deliberately, in the other direction. A gap you spot may be a decision you cannot see the reason for.
