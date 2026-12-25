@@ -273,6 +273,31 @@ function installed(): boolean {
 
 const ready = installed()
 
+test('allows only the script of the page in a policy that precedes all other content', async () => {
+  const html = await build('# T\n\n<script>window.raw = 1</script>\n')
+  const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)
+  assert.ok(policy)
+  const own = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'))
+  const digest = createHash('sha256').update(own).digest('base64')
+  assert.equal(policy[1], `script-src 'sha256-${digest}'; object-src 'none'; frame-src 'none'; base-uri 'none'`)
+  assert.match(html, /^<!doctype html><html lang="en"><head><meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" /)
+})
+
+test.skipIf(!ready)('runs the script of the page and no script from the markdown when a reader opens it', async () => {
+  const html = await build('# T\n\n<script>window.raw = 1</script>\n\n<img src="data:image/png;base64,AAAA" onerror="window.handler = 1">\n')
+  const { chromium } = createRequire(join(depsHome(process.env), 'package.json'))('playwright-core')
+  const browser = await chromium.launch({ chromiumSandbox: true })
+
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 }, offline: true })
+    await page.setContent(html, { waitUntil: 'load' })
+    const ran = await page.evaluate("[window.raw ?? 0, window.handler ?? 0, document.querySelector('nav.toc details').open]")
+    assert.deepEqual(ran, [0, 0, false])
+  } finally {
+    await browser.close()
+  }
+})
+
 test.skipIf(!ready)('draws an HTML label as valid XML and takes the alt text from the diagram', () => {
   scratch((root) => {
     const source = join(root, 'label.md')

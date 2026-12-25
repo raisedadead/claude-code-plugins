@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Marked as MarkedClass, Tokens } from 'marked'
 
@@ -27,6 +28,8 @@ const SCRIPT = [
   "addEventListener('scroll', spy, { passive: true })",
   'spy()',
 ].join('\n')
+
+const POLICY = `script-src 'sha256-${createHash('sha256').update(SCRIPT).digest('base64')}'; object-src 'none'; frame-src 'none'; base-uri 'none'`
 
 function escape(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -162,6 +165,7 @@ export async function buildReport(markdown: string, { Marked, diagram }: Options
     sources ? `<details class="sources" id="sources"><summary>Sources</summary>${inner(sources)}</details>` : '',
   ].join('\n')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(title)}</title><style>${CSS}</style></head><body>
 <a class="skip" href="#content">Skip to content</a>
