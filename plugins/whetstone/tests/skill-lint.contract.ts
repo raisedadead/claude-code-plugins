@@ -3,7 +3,7 @@ const skill = (name: string, description: string) => `---\nname: ${name}\ndescri
 const clean = { [tidy]: skill('tidy', 'Tidies files. Use when the user says "tidy up".') }
 const failing = { [tidy]: skill('tidy', 'Tidies files.') }
 const missingTrigger = "FAIL tidy: description has no 'Use when' / 'Invoke when' trigger clause"
-export const guidePointer = 'Open the whetstone:skill-smith skill for its writing guide'
+export const guidePointer = 'The whetstone:skill-smith skill holds the writing guide'
 
 export type LintCase = {
   name: string

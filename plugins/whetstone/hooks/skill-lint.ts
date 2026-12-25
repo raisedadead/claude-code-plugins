@@ -26,7 +26,8 @@ async function siblingSkills(fs: SkillFiles, folder: string, name: string): Prom
   return found.flat()
 }
 
-const GUIDE_POINTER = 'Open the whetstone:skill-smith skill for its writing guide and read this SKILL.md edit against it. Shown once, never blocking.'
+const GUIDE_POINTER =
+  'The whetstone:skill-smith skill holds the writing guide for a SKILL.md: what to put in it, how to word it and when to split it. Shown once, never blocking.'
 
 async function lintReminder(fs: SkillFiles, path: string): Promise<{ lint: string | undefined } | undefined> {
   const found = SKILL_FILE.exec(path)
