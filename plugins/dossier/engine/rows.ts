@@ -72,7 +72,7 @@ export function shapeErrors(row: Row): string[] {
   if ((row.state === 'now' || row.state === 'next' || row.state === 'wait') && NAMES_PAUSED.test(row.tail) && !isPaused(row))
     errors.push('the tail names paused but does not start with it: a paused task or line is in wait, with a tail that starts with paused')
   if ((row.state === 'done' || row.state === 'drop') && !row.tail)
-    errors.push(`a ${row.state} task or line needs a tail: the ${row.state === 'done' ? 'commit or decision' : 'reason'}`)
+    errors.push(`a ${row.state} task or line needs a tail: ${row.state === 'done' ? 'what changed or was chosen, then the commit' : 'the reason'}`)
   return errors
 }
 

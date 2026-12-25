@@ -10,4 +10,6 @@ A refusal, missing rig capability or unresolved landing takes precedence over `t
 4. Else end the turn on one Do card, last: one step per `card:` line, in order. Before the `card:` step of the `next:` line, or last when there is none, add the URL or command that a `ds` exit 3 names, `gh auth login` for `gh failed: HTTP 401`, and each failed check of a `CHECK: FAIL` that still stands. Leave out the `card:` step of the `next:` line after such an exit, after a failed `ds` command, or while a helper or background command runs.
 5. With no card step, print no card. Report the error line of a failed `ds` command, and each `blocked:` line (as waiting, and for what) and each `ci:` line, with no card.
 
+Each turn says each choice you made in it that changes the result or leaves a risk, with the reason, and counts the rest, above the card when there is one.
+
 A dossier turn prints no other card and no line after the card.

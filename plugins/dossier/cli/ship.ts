@@ -146,7 +146,7 @@ export function cmdRecordReview(cwd: string, args: Args): string {
   }
   if (verdict === 'CHANGES')
     throw new Refusal(
-      `REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done task, or add a task for a new file or design: ${path}${note}`,
+      `REVIEW: CHANGES; fix each accepted finding with a fixup! commit on its done task, or add a task for a new file or design; name in the reply each finding refused or left unfixed that changes the result or leaves a risk, with its reason, and count the rest; findings: ${path}${note}`,
     )
   return dossier ? 'REVIEW: PASS; state is ship' : `REVIEW: PASS${note}`
 }
